@@ -11,11 +11,13 @@ This roadmap is designed around a **$0 startup budget**. Free tiers are for deve
 - See [Stage 0 Foundation](STAGE_0_FOUNDATION.md).
 - **Exit result:** planning baseline complete; no functioning app has been built yet.
 
-## Stage 1 — App foundation
-- Create Expo / React Native TypeScript project.
-- Establish navigation, design tokens, reusable components, and error handling.
-- Add environment-variable configuration and a safe example env file.
-- Test on Android early.
+## Stage 1 — App foundation — SOURCE SCAFFOLD COMMITTED; DEVICE VALIDATION PENDING
+- Expo / React Native TypeScript project manifest and configuration added.
+- Expo Router root navigation and Home, Discover, Create, Inbox, and Profile screens added.
+- Initial FLUIXX visual theme and Android app identifiers added.
+- Environment-variable example and Git secret/build ignore rules added.
+- Dependency installation, TypeScript check, and Android runtime/tab verification still need to be completed on a developer machine.
+- See [Stage 1 App Foundation](STAGE_1_APP_FOUNDATION.md).
 
 ## Stage 2 — Identity and profiles
 - Registration, login, verification, password reset.
