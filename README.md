@@ -4,7 +4,7 @@
 
 FLUIXX is a planned mobile-first social platform combining ephemeral messaging and stories, short-form video discovery, creator tools, and optional AI-powered features.
 
-> **Project status:** Stage 0 planning foundation complete; application implementation has not started. No paid services or infrastructure are assumed.
+> **Project status:** Stage 0 planning foundation complete. Stage 1 Expo app source scaffold is committed; local dependency and Android runtime checks are pending. No paid services or infrastructure are assumed.
 
 ## Product principles
 
