@@ -19,11 +19,13 @@ This roadmap is designed around a **$0 startup budget**. Free tiers are for deve
 - First CI run and Android device/tab verification remain outstanding.
 - See [Stage 1 App Foundation](STAGE_1_APP_FOUNDATION.md).
 
-## Stage 2 — Identity and profiles
-- Registration, login, verification, password reset.
-- Profile creation/editing.
-- Follow/friend relationships.
-- Block/report and account settings.
+## Stage 2 — Identity and profiles — FOUNDATION COMMITTED; BACKEND PENDING
+- Email/password sign-up and sign-in UI added.
+- Supabase client wiring with publishable-key-only configuration added.
+- Profile data helper and validation added.
+- SQL migration drafted for profiles, case-insensitive usernames, and owner-only insert/update RLS.
+- Dedicated FLUIXX backend, migration application, onboarding/edit profile UI, password reset, session restoration, and live tests remain outstanding.
+- Existing OmniBiz Supabase project is not to be reused or modified.
 
 ## Stage 3 — Media MVP
 - Photo/video selection and capture.
