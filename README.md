@@ -4,7 +4,7 @@
 
 FLUIXX is a planned mobile-first social platform combining ephemeral messaging and stories, short-form video discovery, creator tools, and optional AI-powered features.
 
-> **Project status:** Early foundation / planning. The repository is being set up before implementation. No paid services or infrastructure are assumed.
+> **Project status:** Stage 0 planning foundation complete; application implementation has not started. No paid services or infrastructure are assumed.
 
 ## Product principles
 
@@ -51,4 +51,4 @@ At initial launch, users do **not** earn money from views, likes, followers, gif
 
 Work in small, testable milestones. Start with the product specification and architecture, then create a minimal working Android app, authentication, profiles, and a simple feed before adding media-heavy or AI features. Do not introduce paid infrastructure without explicitly reviewing the cost and getting approval.
 
-See [Product specification](docs/PRODUCT_SPEC.md) and [Build roadmap](docs/ROADMAP.md).
+See [Product specification](docs/PRODUCT_SPEC.md), [Stage 0 foundation and decision register](docs/STAGE_0_FOUNDATION.md), and [Build roadmap](docs/ROADMAP.md).
