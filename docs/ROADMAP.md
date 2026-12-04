@@ -9,14 +9,14 @@ This roadmap is designed around a **$0 startup budget**. Free tiers are for deve
 - Privacy, data-handling, age-safety, moderation, and feature-risk baselines documented.
 - Technical direction recorded; backend provider remains open pending free-tier/security comparison.
 - See [Stage 0 Foundation](STAGE_0_FOUNDATION.md).
-- **Exit result:** planning baseline complete; no functioning app has been built yet.
 
-## Stage 1 — App foundation — SOURCE SCAFFOLD COMMITTED; DEVICE VALIDATION PENDING
+## Stage 1 — App foundation — IMPLEMENTED; VALIDATION PENDING
 - Expo / React Native TypeScript project manifest and configuration added.
 - Expo Router root navigation and Home, Discover, Create, Inbox, and Profile screens added.
 - Initial FLUIXX visual theme and Android app identifiers added.
 - Environment-variable example and Git secret/build ignore rules added.
-- Dependency installation, TypeScript check, and Android runtime/tab verification still need to be completed on a developer machine.
+- GitHub Actions validation workflow added for dependency compatibility, Expo Doctor, and TypeScript.
+- First CI run and Android device/tab verification remain outstanding.
 - See [Stage 1 App Foundation](STAGE_1_APP_FOUNDATION.md).
 
 ## Stage 2 — Identity and profiles
