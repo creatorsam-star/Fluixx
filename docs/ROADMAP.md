@@ -2,11 +2,14 @@
 
 This roadmap is designed around a **$0 startup budget**. Free tiers are for development and small tests, not a guarantee of free operation at scale.
 
-## Stage 0 — Product and risk foundation
-- Confirm product rules and MVP scope.
-- Document privacy, moderation, data retention, and age-safety requirements.
-- Identify free-tier limits and avoid paid dependencies.
-- Keep secrets out of GitHub.
+## Stage 0 — Product and risk foundation — COMPLETE
+- Product vision, principles, Android-first direction, and $0 budget guardrails documented.
+- MVP scope and deferred-feature priorities defined.
+- Premium target, launch promotion rules, and no-creator-payout policy documented.
+- Privacy, data-handling, age-safety, moderation, and feature-risk baselines documented.
+- Technical direction recorded; backend provider remains open pending free-tier/security comparison.
+- See [Stage 0 Foundation](STAGE_0_FOUNDATION.md).
+- **Exit result:** planning baseline complete; no functioning app has been built yet.
 
 ## Stage 1 — App foundation
 - Create Expo / React Native TypeScript project.
