@@ -1,6 +1,6 @@
 # FLUIXX Stage 1 — App Foundation
 
-**Status: Source scaffold and automated validation workflow committed; first CI run and Android device verification remain pending.**
+**Status: Source scaffold and automated checks pass in GitHub Actions; Android device verification remains pending.**
 
 ## Implemented in the repository
 - Expo + React Native + TypeScript project manifest using the Expo SDK 57 dependency family.
@@ -34,7 +34,7 @@ A computer or cloud development environment is needed for the Node/npm developme
 - [x] Five initial route screens added.
 - [x] App configuration and secret-safe environment example added.
 - [x] GitHub Actions validation workflow added.
-- [ ] GitHub Actions dependency, Expo Doctor, and TypeScript checks pass.
+- [x] GitHub Actions dependency installation, Expo Doctor (21/21), and TypeScript checks pass.
 - [ ] App launches in Expo Go or a development build on Android.
 - [ ] Basic tab navigation manually verified on Android.
 
