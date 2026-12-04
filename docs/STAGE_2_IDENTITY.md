@@ -3,6 +3,8 @@
 **Status: Initial client-side auth/profile foundation and database migration drafted. Backend project connection and live auth verification are pending.**
 
 ## Added
+- Pinned Supabase JS client and React Native AsyncStorage dependencies.
+- Profile tab entry point to the sign-in/sign-up screen.
 - Email/password sign-up and sign-in screen.
 - Password minimum length check (8 characters).
 - Email verification messaging when Supabase does not immediately create a session.
