@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "FLUIXX",
+    "slug": "fluixx",
+    "scheme": "fluixx",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#080B14",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.fluixx.social"
+    },
+    "android": {
+      "package": "com.fluixx.social",
+      "adaptiveIcon": {
+        "backgroundColor": "#080B14"
+      }
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
