@@ -23,6 +23,8 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Install Expo SDK-compatible native peer dependencies
+        run: npx expo install react-native-worklets react-native@0.86.3
       - name: Run Expo Doctor
         run: npx expo-doctor
       - name: Check TypeScript
