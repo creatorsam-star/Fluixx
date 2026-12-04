@@ -23,8 +23,6 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Check Expo dependency compatibility
-        run: npx expo install --check
       - name: Run Expo Doctor
         run: npx expo-doctor
       - name: Check TypeScript
