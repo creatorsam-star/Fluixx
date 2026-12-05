@@ -96,9 +96,10 @@ export default function RemixRecordingScreen() {
           MediaToolkit.compressVideo(sourceSegment.uri, { quality: "medium", width: 720 }),
           MediaToolkit.compressVideo(result.uri, { quality: "medium", width: 720 }),
         ]);
-        const outputPath = FileSystem.cacheDirectory + `fluixx-stitch-final-${Date.now()}.mp4`;
-        await MediaToolkit.concatVideos([sourceReady.uri, responseReady.uri], outputPath);
-        publishUri = outputPath;
+        const outputPath = FileSystem.cacheDirectory.replace(/^file:\/\//, "") + `fluixx-stitch-final-${Date.now()}.mp4`;
+        const localPath = (uri: string) => uri.replace(/^file:\/\//, "");
+        await MediaToolkit.concatVideos([localPath(sourceReady.uri), localPath(responseReady.uri)], outputPath);
+        publishUri = "file://" + outputPath;
         publishName = "fluixx-stitch.mp4";
       }
       const publishResponse = await fetch(publishUri);
