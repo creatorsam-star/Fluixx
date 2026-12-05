@@ -62,6 +62,9 @@ export async function uploadUserMedia(input: MediaUploadInput): Promise<UserMedi
   const response = await fetch(input.uri);
   if (!response.ok) throw new Error("Could not read the selected file.");
   const body = await response.blob();
+  if (!body.size || body.size > MAX_BYTES) {
+    throw new Error("The selected file must be between 1 byte and 25 MB.");
+  }
 
   const { error: uploadError } = await supabase.storage.from(BUCKET).upload(path, body, {
     contentType: input.mimeType,
@@ -77,7 +80,7 @@ export async function uploadUserMedia(input: MediaUploadInput): Promise<UserMedi
       storage_path: path,
       media_type: input.mediaType,
       mime_type: input.mimeType,
-      file_size_bytes: input.fileSizeBytes,
+      file_size_bytes: body.size,
       caption: (input.caption ?? "").slice(0, 500),
     })
     .select("*")
