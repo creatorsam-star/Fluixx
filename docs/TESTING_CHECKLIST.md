@@ -2,6 +2,10 @@
 
 This is a development checklist, not evidence that physical-device testing has already passed. Do not invite the public until the required privacy, safety and Android checks are complete.
 
+## Owner setup guide
+
+Follow [Android, email and push setup](ANDROID_EMAIL_PUSH_SETUP.md) for the exact Android APK, Supabase redirect and FCM/EAS steps.
+
 ## One-time Supabase dashboard setup
 
 1. Open the dedicated FLUIXX Supabase project.
