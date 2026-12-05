@@ -3,6 +3,8 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View 
 import { CameraView, useCameraPermissions, useMicrophonePermissions } from "expo-camera";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useLocalSearchParams, router } from "expo-router";
+import * as FileSystem from "expo-file-system/legacy";
+import { MediaToolkit } from "react-native-media-toolkit";
 import { createMyMediaUrl, uploadUserMedia } from "../../lib/media";
 import { publishPost } from "../../lib/content";
 import { supabase } from "../../lib/supabase";
@@ -72,16 +74,49 @@ export default function RemixRecordingScreen() {
       if (!response.ok) throw new Error("The recorded clip could not be read.");
       const blob = await response.blob();
       if (blob.size > 25 * 1024 * 1024) throw new Error("Your recording is larger than FLUIXX's 25 MB limit. Record a shorter clip.");
+      let publishUri = result.uri;
+      let publishName = isStitch ? "fluixx-stitch.mp4" : "fluixx-duet-response.mp4";
+      if (isStitch) {
+        if (!FileSystem.cacheDirectory) throw new Error("Local cache storage is unavailable.");
+        const sourcePath = FileSystem.cacheDirectory + `fluixx-stitch-source-${Date.now()}.mp4`;
+        const sourceDownload = await FileSystem.downloadAsync(sourceUrl, sourcePath);
+        const [sourceMeta, responseMeta] = await Promise.all([
+          MediaToolkit.getMediaMetadata(sourceDownload.uri),
+          MediaToolkit.getMediaMetadata(result.uri),
+        ]);
+        if (!sourceMeta.duration || !responseMeta.duration) throw new Error("The original or response video has no readable duration.");
+        const sourcePortrait = sourceMeta.height >= sourceMeta.width;
+        const responsePortrait = responseMeta.height >= responseMeta.width;
+        if (sourcePortrait !== responsePortrait) throw new Error("For this stitch export, the original and your recording must have the same orientation. Please choose a portrait original.");
+        const sourceSegment = await MediaToolkit.trimVideo(sourceDownload.uri, {
+          startTime: 0,
+          endTime: Math.min(5000, sourceMeta.duration),
+        });
+        const [sourceReady, responseReady] = await Promise.all([
+          MediaToolkit.compressVideo(sourceSegment.uri, { quality: "medium", width: 720 }),
+          MediaToolkit.compressVideo(result.uri, { quality: "medium", width: 720 }),
+        ]);
+        const outputPath = FileSystem.cacheDirectory + `fluixx-stitch-final-${Date.now()}.mp4`;
+        await MediaToolkit.concatVideos([sourceReady.uri, responseReady.uri], outputPath);
+        publishUri = outputPath;
+        publishName = "fluixx-stitch.mp4";
+      }
+      const publishResponse = await fetch(publishUri);
+      if (!publishResponse.ok) throw new Error("The final video could not be read.");
+      const publishBlob = await publishResponse.blob();
+      if (publishBlob.size > 25 * 1024 * 1024) throw new Error("The final stitched video is larger than FLUIXX's 25 MB limit. Record a shorter response.");
       const uploaded = await uploadUserMedia({
-        uri: result.uri,
-        mimeType: blob.type?.startsWith("video/") ? blob.type : "video/mp4",
-        fileSizeBytes: blob.size,
+        uri: publishUri,
+        mimeType: "video/mp4",
+        fileSizeBytes: publishBlob.size,
         mediaType: "video",
         caption: caption.trim(),
-        fileName: isStitch ? "fluixx-stitch-response.mp4" : "fluixx-duet-response.mp4",
+        fileName: publishName,
       });
       await publishPost(uploaded.storage_path, "video", caption.trim(), "public", id);
-      Alert.alert(isStitch ? "Stitch published" : "Duet published", "Your response is published with a link back to the original creator.");
+      Alert.alert(isStitch ? "Stitch published" : "Duet published", isStitch
+        ? "Your post now contains the first five seconds of the original followed by your response, with original-creator attribution."
+        : "Your response is published with a link back to the original creator.");
       router.back();
     } catch (error) {
       Alert.alert("Recording failed", error instanceof Error ? error.message : "Please try again.");
@@ -92,6 +127,17 @@ export default function RemixRecordingScreen() {
   }
 
   function stopRecording() {
+    if (recording) camera.current?.stopRecording();
+  }
+
+  if (loading || !sourceUrl) {
+    return <View style={styles.center}><ActivityIndicator color="#A78BFA" /><Text style={styles.muted}>Loading original video…</Text></View>;
+  }
+
+  return (
+    <View style={styles.screen}>
+      <Text style={styles.heading}>{isStitch ? "Stitch a response" : "Record your duet"}</Text>
+      <Text style={styles.muted}>{isStitch ? "The first five seconds of the original will be followed by your response in one video." : "The original and your camera appear together while you record."}</Text>  function stopRecording() {
     if (recording) camera.current?.stopRecording();
   }
 
@@ -123,7 +169,7 @@ export default function RemixRecordingScreen() {
       </View>
       <TextInput value={caption} onChangeText={setCaption} style={styles.input} placeholder="Add a caption" placeholderTextColor="#7C8499" maxLength={2200} />
       {saving && <View style={styles.saving}><ActivityIndicator color="#C4B5FD" /><Text style={styles.muted}>Uploading and publishing…</Text></View>}
-      <Text style={styles.note}>Your response is uploaded as a separate video and credits the original post. The app does not yet merge both clips into one rendered split-screen file or mix the original soundtrack into your recording.</Text>
+      <Text style={styles.note}>{isStitch ? "Stitch export: first five seconds of the original, followed by your recorded response. Both clips are compressed to 720px and concatenated locally; source and response must have matching orientation." : "Duet recording is linked to the original creator. The final split-screen video composition and mixed original soundtrack are still not available."}</Text>
     </View>
   );
 }
