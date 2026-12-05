@@ -329,7 +329,7 @@ export default function ChatScreen() {
 }
 
 const s = StyleSheet.create({
- screen:{flex:1,backgroundColor:"#080B14"},securityNotice:{marginHorizontal:12,marginTop:8,padding:10,borderRadius:10,backgroundColor:"#39251D",borderWidth:1,borderColor:"#9A5B32"},securityTitle:{color:"#FCD3A5",fontSize:11,fontWeight:"900"},securityCopy:{color:"#F4C9A5",fontSize:10,lineHeight:14,marginTop:4},list:{flex:1},messages:{padding:16,gap:10,flexGrow:1,justifyContent:"flex-end"},
+ screen:{flex:1,backgroundColor:"#080B14"},securityNotice:{marginHorizontal:12,marginTop:8,padding:10,borderRadius:10,backgroundColor:"#39251D",borderWidth:1,borderColor:"#9A5B32"},securityTitle:{color:"#FCD3A5",fontSize:11,fontWeight:"900"},securityCopy:{color:"#F4C9A5",fontSize:10,lineHeight:14,marginTop:4},purgeLink:{color:"#FCA5A5",fontSize:11,fontWeight:"800",marginTop:7},list:{flex:1},messages:{padding:16,gap:10,flexGrow:1,justifyContent:"flex-end"},
  bubble:{maxWidth:"82%",padding:12,borderRadius:15},mine:{alignSelf:"flex-end",backgroundColor:"#6545D9",borderBottomRightRadius:4},theirs:{alignSelf:"flex-start",backgroundColor:"#172033",borderBottomLeftRadius:4},
  body:{color:"white",fontSize:14,lineHeight:20},deleted:{color:"#B8C0D2",fontSize:13,fontStyle:"italic"},time:{color:"#C6BDF5",fontSize:9,marginTop:5,alignSelf:"flex-end"},empty:{color:"#929BB0",textAlign:"center",marginTop:30,lineHeight:20},
  composer:{flexDirection:"row",alignItems:"flex-end",padding:10,gap:6,borderTopWidth:1,borderTopColor:"#202A3D"},
