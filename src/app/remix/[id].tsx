@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { CameraView, useCameraPermissions, useMicrophonePermissions } from "expo-camera";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { Stack, useLocalSearchParams, router } from "expo-router";
+import { useLocalSearchParams, router } from "expo-router";
 import { createMyMediaUrl, uploadUserMedia } from "../../lib/media";
 import { publishPost } from "../../lib/content";
 import { supabase } from "../../lib/supabase";
@@ -101,7 +101,6 @@ export default function RemixRecordingScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: isStitch ? "Stitch recording" : "Duet recording", headerStyle: { backgroundColor: "#080B14" }, headerTintColor: "white" }} />
       <Text style={styles.heading}>{isStitch ? "Stitch a response" : "Record your duet"}</Text>
       <Text style={styles.muted}>{isStitch ? "Watch the original, then record your own continuation." : "The original and your camera appear together while you record."}</Text>
       <View style={styles.stage}>
