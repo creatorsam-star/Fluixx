@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { AudioSession, LiveKitRoom, VideoTrack, isTrackReference, useTracks, useRoom } from "@livekit/react-native";
-import { Track } from "livekit-client";
+import { AudioSession, LiveKitRoom, VideoTrack, isTrackReference, useTracks } from "@livekit/react-native";
+import { Room, Track } from "livekit-client";
 import { supabase } from "../../../lib/supabase";
 
 type TokenPayload = { token: string; server_url: string; room: string; can_publish: boolean; expires_in: number };
 
-function RoomControls({ canPublish, videoEnabled }: { canPublish: boolean; videoEnabled: boolean }) {
-  const { room } = useRoom();
+function RoomControls({ room, canPublish, videoEnabled }: { room: Room; canPublish: boolean; videoEnabled: boolean }) {
   const [mic, setMic] = useState(canPublish);
   const [camera, setCamera] = useState(videoEnabled && canPublish);
   async function toggleMic() {
@@ -39,11 +38,12 @@ function Participants() {
 }
 
 function ConnectedRoom({ token, videoEnabled, canPublish, serverUrl }: {token:string;videoEnabled:boolean;canPublish:boolean;serverUrl:string}) {
+  const [room] = useState(() => new Room());
   useEffect(()=>{void AudioSession.startAudioSession();return()=>{void AudioSession.stopAudioSession();};},[]);
-  return <LiveKitRoom serverUrl={serverUrl} token={token} connect={true} audio={canPublish} video={videoEnabled&&canPublish}
+  return <LiveKitRoom room={room} serverUrl={serverUrl} token={token} connect={true} audio={canPublish} video={videoEnabled&&canPublish}
     options={{adaptiveStream:{pixelDensity:"screen"}}}>
     <Participants/>
-    <RoomControls canPublish={canPublish} videoEnabled={videoEnabled}/>
+    <RoomControls room={room} canPublish={canPublish} videoEnabled={videoEnabled}/>
   </LiveKitRoom>;
 }
 
