@@ -2,47 +2,61 @@
 
 **Connect. Create. Share. Experience.**
 
-FLUIXX is a planned mobile-first social platform combining ephemeral messaging and stories, short-form video discovery, creator tools, and optional AI-powered features.
+FLUIXX is an Android-first social app in development, combining short-form video discovery, stories, ephemeral messaging, creator tools and optional AI features.
 
-> **Project status:** Stage 0 planning is complete. Stage 1's Expo app scaffold passes GitHub Actions dependency installation, Expo Doctor (21/21), and TypeScript validation. Stage 2's initial sign-in/sign-up screen, Supabase client wiring, profile helpers, and RLS migration are committed. Backend connection and Android device checks are still pending. No paid services or infrastructure are assumed.
+> **Current status:** Product foundation, Expo app scaffold, Supabase authentication/profile foundation, private media storage, media picker/library, account discovery, follow requests, private-profile toggle and account blocking are implemented in the repository. Automated Expo Doctor and TypeScript checks have passed for the implemented app/social features. Android device testing, live email-link verification and cross-account security tests remain outstanding. FLUIXX is not ready for public release.
 
 ## Product principles
-- Build Android first, then expand to iOS and web.
+- Android first, then iOS and web.
 - Prioritise free and open-source tools because the project has a **$0 startup budget**.
-- Keep the free social experience useful; premium features are optional.
-- Do not pay users or offer creator cash-outs at initial launch.
-- Make privacy, consent, safety, accessibility, and low-data usage core requirements.
-- Be transparent about free-tier limits and any feature that cannot be guaranteed by mobile operating systems.
+- Keep core social and safety features free; Premium is optional.
+- No creator cash-outs or view/like/follower payouts at initial launch.
+- Privacy, consent, moderation, accessibility and low-data usage are core requirements.
+- Be transparent about free-tier limits. Do not promise unlimited AI, media, calls or livestreaming.
+
+## Implemented foundations
+- Expo / React Native / TypeScript app scaffold and tab navigation.
+- Supabase email/password sign-up, sign-in and password-reset flow foundation.
+- Profile creation/editing, private-account setting and follower/following counts.
+- Username discovery, follow actions, follow-request approval and decline.
+- Account blocking and follow-interaction protection.
+- Private media bucket with owner-scoped access, 25 MiB per-file limit, gallery selection, photo capture, private image library and delete controls.
+- GitHub Actions for Expo Doctor and TypeScript validation.
 
 ## Planned product areas
-- Accounts, profiles, friends, follows, discovery, and search.
-- Camera, photos, short and long videos, drafts, editing, sounds, and uploads.
-- Vertical swipe video feed with likes, comments, replies, shares, saves, reposts, and playlists.
-- Stories, private stories, highlights, and Memories.
-- Direct and group chat, voice notes, voice calls, and video calls.
-- Optional location sharing and map experiences with privacy controls.
-- AI assistant and optional AI tools for captions, translation, photo/video editing, avatars, and generation.
+- Public and private video/photo feed, Stories, private Stories, highlights and Memories.
+- Likes, comments, replies, shares, saves, reposts, playlists and trending discovery.
+- Direct and group chat, voice notes, voice calls and video calls.
+- Creator profiles, analytics and moderation/admin tools.
+- Optional location sharing and maps with privacy controls.
+- AI assistant and optional AI tools for captions, translation, photo/video editing, avatars and generation.
 - Premium subscription and launch promotion management.
-- Admin, moderation, reporting, account safety, and analytics.
 
 ## Premium and launch offer
-- Standard Premium price: **US$2 per month** (final payment availability and local pricing must be checked before launch).
+- Planned Premium price: **US$2 per month**, subject to payment gateway support, taxes, fees and local pricing.
 - First 5 qualifying users: Premium free for life.
 - Next 10 qualifying users: Premium free for one month.
-- To qualify, users must register and use the app during its first month. The app must define and enforce a fair, fraud-resistant meaning of "use" before launch.
-- Premium is planned to include AI features and the advanced privacy/voice features described in the product specification.
+- Publish a clear, fair and fraud-resistant qualification rule before launch.
+- Core safety and basic privacy protections must remain free.
 
 ## Initial monetisation policy
-At initial launch, users do **not** earn money from views, likes, followers, gifts, referrals, or livestreams. There will be no creator payout or withdrawal system at launch. The platform may earn subscription revenue from Premium.
+At initial launch, users do not earn money from views, likes, followers, gifts, referrals or livestreams. There is no creator payout or withdrawal system at launch.
 
-## Important technical and safety notes
-- Message recovery can restore only content that FLUIXX still lawfully retains in the user's own account storage or backups. It cannot guarantee recovery of permanently erased data or bypass another person's deletion choice.
-- Screenshot and screen-recording alerts/consent prompts depend on what Android and iOS expose to apps. External cameras and some system-level capture methods cannot be reliably detected or blocked. The UI must never promise perfect prevention.
-- Private messages and calls need a clear security design. End-to-end encryption must not be claimed until implemented and independently tested.
-- AI generation, video storage, livestreaming, calls, and large-scale media delivery can exceed free service quotas. Prototype with limits and disclose costs before enabling expensive features.
-- Use licensed, user-provided, or otherwise permitted music and media.
+## Technical and safety notes
+- Message Rescue can restore only content FLUIXX still lawfully retains in the user's own account storage or backups.
+- Screenshot/screen-recording alerts depend on OS capabilities; they cannot guarantee detection or prevention of every capture.
+- Do not claim end-to-end encryption until implemented and independently tested.
+- Video delivery, AI generation, livestreaming, calls and large-scale storage can exceed free service quotas.
+- Use licensed, user-provided or otherwise permitted music and media.
 
-## Development approach
-Work in small, testable milestones. Stage 1 currently has a GitHub Actions workflow for dependency checks, Expo Doctor, and TypeScript. Once those checks pass and Android navigation is verified, proceed to identity, profiles, and authentication. Do not introduce paid infrastructure without explicitly reviewing the cost and getting approval.
+## Development and testing
+Work in small, testable milestones. Do not enable paid infrastructure without reviewing its cost and getting explicit approval. Complete the manual Android, email-link and two-account security checks before public release.
 
-See [Product specification](docs/PRODUCT_SPEC.md), [Stage 0 foundation and decision register](docs/STAGE_0_FOUNDATION.md), [Stage 1 app foundation](docs/STAGE_1_APP_FOUNDATION.md), and [Build roadmap](docs/ROADMAP.md).
+- [Product specification](docs/PRODUCT_SPEC.md)
+- [Stage 0 foundation](docs/STAGE_0_FOUNDATION.md)
+- [Stage 1 app foundation](docs/STAGE_1_APP_FOUNDATION.md)
+- [Stage 2 identity](docs/STAGE_2_IDENTITY.md)
+- [Stage 3 media](docs/STAGE_3_MEDIA.md)
+- [Stage 4 social graph](docs/STAGE_4_SOCIAL.md)
+- [Android and security testing checklist](docs/TESTING_CHECKLIST.md)
+- [Build roadmap](docs/ROADMAP.md)
