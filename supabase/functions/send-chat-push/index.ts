@@ -95,6 +95,8 @@ Deno.serve(async (req: Request) => {
   }));
 
   const results = [];
+  const deliveredRecipientIds = new Set<string>();
+  const explicitlyFailedRecipientIds = new Set<string>();
   for (let i = 0; i < payloads.length; i += 100) {
     const batch = payloads.slice(i, i + 100);
     const batchRecipientIds = [...new Set(newlyClaimedTokens.slice(i, i + 100).map((token) => token.user_id))];
@@ -104,10 +106,11 @@ Deno.serve(async (req: Request) => {
       body: JSON.stringify(batch),
     });
     if (!response.ok) {
-      // Release only this explicitly rejected batch. Earlier batches may already
-      // have been accepted and must keep their idempotency claims.
-      await admin.schema("private").from("chat_push_delivery_claims")
-        .delete().eq("message_id", message.id).in("recipient_id", batchRecipientIds);
+      // Release claims for recipients whose notifications were not accepted in
+      // any earlier batch, including recipients in batches not sent yet.
+      const notDelivered = [...claimedIds].filter((id) => !deliveredRecipientIds.has(id));
+      if (notDelivered.length) await admin.schema("private").from("chat_push_delivery_claims")
+        .delete().eq("message_id", message.id).in("recipient_id", notDelivered);
       return new Response(JSON.stringify({ error: "Expo push service rejected delivery", status: response.status }), { status: 502, headers: cors });
     }
     const result = await response.json();
@@ -125,14 +128,14 @@ Deno.serve(async (req: Request) => {
         else if (tickets[index]?.status === "error") state.failure = true;
         statusByRecipient.set(recipientId, state);
       });
-      const retryableIds = [...statusByRecipient.entries()]
-        .filter(([, state]) => state.failure && !state.success)
-        .map(([recipientId]) => recipientId);
-      if (retryableIds.length) {
-        await admin.schema("private").from("chat_push_delivery_claims")
-          .delete().eq("message_id", message.id).in("recipient_id", retryableIds);
+      for (const [recipientId, state] of statusByRecipient) {
+        if (state.success) deliveredRecipientIds.add(recipientId);
+        else if (state.failure) explicitlyFailedRecipientIds.add(recipientId);
       }
     }
   }
+  const retryableIds = [...explicitlyFailedRecipientIds].filter((id) => !deliveredRecipientIds.has(id));
+  if (retryableIds.length) await admin.schema("private").from("chat_push_delivery_claims")
+    .delete().eq("message_id", message.id).in("recipient_id", retryableIds);
   return new Response(JSON.stringify({ sent: newlyClaimedTokens.length, results }), { headers: cors });
 });
