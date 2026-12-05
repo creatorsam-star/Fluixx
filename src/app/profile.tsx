@@ -107,6 +107,7 @@ export default function ProfileScreen() {
       <View style={s.avatar}><Text style={s.initial}>{(displayName || username || "F").slice(0,1).toUpperCase()}</Text></View>
       <Text style={s.title}>{hasProfile ? "Edit your profile" : "Finish your profile"}</Text>
       <Text style={s.email}>{email}</Text>
+      <Pressable style={s.creatorButton} onPress={() => router.push("/creator")}><Text style={s.creatorButtonText}>Open Creator Studio ↗</Text></Pressable>
       <View style={s.stats}><Pressable style={s.stat} onPress={() => router.push("/connections?type=followers")}><Text style={s.statNumber}>{followCounts.followers}</Text><Text style={s.statLabel}>Followers</Text></Pressable><Pressable style={s.stat} onPress={() => router.push("/connections?type=following")}><Text style={s.statNumber}>{followCounts.following}</Text><Text style={s.statLabel}>Following</Text></Pressable></View>
       <TextInput value={username} onChangeText={setUsername} placeholder="Username (3–20 characters)" placeholderTextColor="#778098" autoCapitalize="none" style={s.input} maxLength={20} />
       <TextInput value={displayName} onChangeText={setDisplayName} placeholder="Display name" placeholderTextColor="#778098" style={s.input} maxLength={40} />
@@ -140,6 +141,8 @@ const s=StyleSheet.create({
   note:{color:"#69748D",fontSize:10,marginTop:15,textAlign:"center",lineHeight:16},
   privacyRow:{width:"100%",flexDirection:"row",alignItems:"center",gap:14,backgroundColor:"#111827",borderColor:"#303A50",borderWidth:1,borderRadius:13,padding:14,marginTop:2,marginBottom:10},
   stats:{flexDirection:"row",gap:36,marginBottom:18},
+  creatorButton:{backgroundColor:"#211A42",borderWidth:1,borderColor:"#5944A8",borderRadius:12,paddingVertical:11,paddingHorizontal:18,marginBottom:16},
+  creatorButtonText:{color:"#D6CCFF",fontSize:12,fontWeight:"800"},
   stat:{alignItems:"center"},
   statNumber:{color:"#FFFFFF",fontSize:18,fontWeight:"900"},
   statLabel:{color:"#929CB2",fontSize:10,marginTop:3},
