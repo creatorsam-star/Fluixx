@@ -257,7 +257,7 @@ export default function ChatScreen() {
   return (
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={90}>
       <Stack.Screen options={{ title: "FLUIXX Chat", headerStyle: { backgroundColor: "#080B14" }, headerTintColor: "#fff",
-        headerRight: () => <View style={{flexDirection:"row",gap:14}}>{e2eeActive && <Pressable onPress={()=>void verifyPeer()}><Text style={{color:"#86EFAC",fontWeight:"800"}}>Verify</Text></Pressable>}<Pressable onPress={()=>void startCall("audio")}><Text style={{color:"#C4B5FD",fontWeight:"800"}}>☎</Text></Pressable><Pressable onPress={()=>void startCall("video")}><Text style={{color:"#C4B5FD",fontWeight:"800"}}>▣</Text></Pressable></View>
+        headerRight: () => <View style={{flexDirection:"row",gap:14}}>{isE2EEConfigured && <Pressable onPress={()=>router.push("/e2ee-devices")}><Text style={{color:"#C4B5FD",fontWeight:"800"}}>Devices</Text></Pressable>}{e2eeActive && <Pressable onPress={()=>void verifyPeer()}><Text style={{color:"#86EFAC",fontWeight:"800"}}>Verify</Text></Pressable>}<Pressable onPress={()=>void startCall("audio")}><Text style={{color:"#C4B5FD",fontWeight:"800"}}>☎</Text></Pressable><Pressable onPress={()=>void startCall("video")}><Text style={{color:"#C4B5FD",fontWeight:"800"}}>▣</Text></Pressable></View>
       }} />
       <View style={[s.securityNotice, e2eeActive && { backgroundColor: "#123526", borderColor: "#277A50" }]}>
         <Text style={s.securityTitle}>{e2eeActive ? "🔒 End-to-end encrypted text chat" : isE2EEConfigured ? "🔒 E2EE setup incomplete — sending is blocked" : "🔒 Transport encryption only — not end-to-end encrypted"}</Text>
