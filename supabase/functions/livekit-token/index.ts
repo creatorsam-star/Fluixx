@@ -16,6 +16,15 @@ Deno.serve(async(req:Request)=>{
  const sb=createClient(url,anon,{global:{headers:{Authorization:authorization}},auth:{persistSession:false,autoRefreshToken:false}});
  const {data:{user},error:authErr}=await sb.auth.getUser();
  if(authErr||!user) return json({error:"Invalid or expired session."},401);
+ const service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+ if(!service) return json({error:"Server configuration is incomplete."},503);
+ const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
+ const blockedWith=async(otherId:string)=>{
+  const {data,error}=await admin.from("user_blocks").select("blocker_id")
+   .or(`and(blocker_id.eq.${user.id},blocked_id.eq.${otherId}),and(blocker_id.eq.${otherId},blocked_id.eq.${user.id})`).limit(1);
+  if(error) throw new Error("Could not verify account privacy settings.");
+  return (data??[]).length>0;
+ };
  let input:{resource_type?:string;resource_id?:string};
  try{input=await req.json();}catch{return json({error:"Invalid JSON body."},400);}
  const kind=input.resource_type,id=input.resource_id;
@@ -26,13 +35,18 @@ Deno.serve(async(req:Request)=>{
   if(!call) return json({error:"Call not found or access denied."},404);
   if(![call.caller_id,call.callee_id].includes(user.id)) return json({error:"Not a call participant."},403);
   if(!["ringing","accepted"].includes(call.status)) return json({error:"This call is no longer active."},409);
+  const otherId=call.caller_id===user.id?call.callee_id:call.caller_id;
+  try{if(await blockedWith(otherId)) return json({error:"Calls are unavailable due to account privacy settings."},403);}
+  catch{return json({error:"Could not verify account privacy settings."},503);}
   room="fluixx-call-"+call.id; publish=true;
  }else if(kind==="live"){
   const {data:live}=await sb.from("live_rooms").select("id,host_id,status").eq("id",id).maybeSingle();
   if(!live||live.status!=="live") return json({error:"Live room is not available."},404);
+  try{if(live.host_id!==user.id&&await blockedWith(live.host_id)) return json({error:"This live room is unavailable due to account privacy settings."},403);}
+  catch{return json({error:"Could not verify account privacy settings."},503);}
   if(live.host_id===user.id) publish=true;
   else{
-   const {data:member}=await sb.from("live_room_members").select("role").eq("room_id",id).eq("user_id",user.id).maybeSingle();
+   const {data:member}=await sb.from("live_room_members").select("role,left_at").eq("room_id",id).eq("user_id",user.id).is("left_at",null).maybeSingle();
    if(!member) return json({error:"Join this live room before requesting a viewer token."},403);
    publish=member.role==="speaker";
   }
