@@ -1,0 +1,127 @@
+import { supabase } from "./supabase";
+
+export type ConversationSummary = {
+  id: string;
+  kind: "direct" | "group";
+  title: string | null;
+  created_at: string;
+  updated_at: string;
+  label: string;
+  subtitle: string;
+};
+
+export type ChatMessage = {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  message_type: "text" | "image" | "video" | "voice";
+  body: string | null;
+  created_at: string;
+};
+
+async function requireUser() {
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error) throw error;
+  if (!user) throw new Error("Sign in to use messages.");
+  return user;
+}
+
+export async function listConversations(): Promise<ConversationSummary[]> {
+  const user = await requireUser();
+  const { data: memberships, error } = await supabase
+    .from("conversation_members")
+    .select("conversation_id, conversations(id, kind, title, created_at, updated_at)")
+    .eq("user_id", user.id)
+    .order("joined_at", { ascending: false })
+    .limit(100);
+  if (error) throw error;
+  const rows = (memberships ?? []).map((row: any) => row.conversations).filter(Boolean);
+  if (!rows.length) return [];
+  const ids = rows.map((row: any) => row.id);
+  const { data: allMembers, error: memberError } = await supabase
+    .from("conversation_members")
+    .select("conversation_id, user_id")
+    .in("conversation_id", ids);
+  if (memberError) throw memberError;
+  const otherIds = [...new Set((allMembers ?? []).filter(row => row.user_id !== user.id).map(row => row.user_id))];
+  const { data: profiles, error: profileError } = otherIds.length
+    ? await supabase.from("profiles").select("id, username, display_name").in("id", otherIds)
+    : { data: [], error: null };
+  if (profileError) throw profileError;
+  const profileMap = new Map((profiles ?? []).map((p: any) => [p.id, p]));
+  return rows.map((row: any) => {
+    const others = (allMembers ?? []).filter(m => m.conversation_id === row.id && m.user_id !== user.id);
+    const names = others.map(m => profileMap.get(m.user_id)?.display_name ?? "FLUIXX user");
+    return {
+      id: row.id,
+      kind: row.kind,
+      title: row.title,
+      created_at: row.created_at,
+      updated_at: row.updated_at,
+      label: row.kind === "group" ? (row.title ?? "Group chat") : (names[0] ?? "New conversation"),
+      subtitle: row.kind === "group" ? `${others.length + 1} members` : (others[0] ? `@${profileMap.get(others[0].user_id)?.username ?? "member"}` : "Conversation started"),
+    };
+  });
+}
+
+export async function startDirectConversation(targetUserId: string): Promise<string> {
+  const user = await requireUser();
+  if (targetUserId === user.id) throw new Error("You cannot message yourself.");
+  const { data: existingMemberships, error: existingError } = await supabase
+    .from("conversation_members")
+    .select("conversation_id")
+    .eq("user_id", user.id);
+  if (existingError) throw existingError;
+  const ids = (existingMemberships ?? []).map(row => row.conversation_id);
+  if (ids.length) {
+    const { data: shared, error: sharedError } = await supabase
+      .from("conversation_members")
+      .select("conversation_id, conversations!inner(kind)")
+      .eq("user_id", targetUserId)
+      .in("conversation_id", ids);
+    if (sharedError) throw sharedError;
+    const direct = (shared ?? []).find((row: any) => row.conversations?.kind === "direct");
+    if (direct) return direct.conversation_id;
+  }
+  const { data: conversation, error } = await supabase
+    .from("conversations")
+    .insert({ kind: "direct", created_by: user.id })
+    .select("id")
+    .single();
+  if (error) throw error;
+  const { error: memberError } = await supabase.from("conversation_members").insert([
+    { conversation_id: conversation.id, user_id: user.id },
+    { conversation_id: conversation.id, user_id: targetUserId },
+  ]);
+  if (memberError) {
+    await supabase.from("conversations").delete().eq("id", conversation.id);
+    throw memberError;
+  }
+  return conversation.id;
+}
+
+export async function listMessages(conversationId: string): Promise<ChatMessage[]> {
+  const { data, error } = await supabase
+    .from("messages")
+    .select("id, conversation_id, sender_id, message_type, body, created_at")
+    .eq("conversation_id", conversationId)
+    .is("deleted_at", null)
+    .order("created_at", { ascending: true })
+    .limit(100);
+  if (error) throw error;
+  return (data ?? []) as ChatMessage[];
+}
+
+export async function sendTextMessage(conversationId: string, body: string): Promise<void> {
+  const user = await requireUser();
+  const text = body.trim();
+  if (!text) return;
+  if (text.length > 5000) throw new Error("Messages must be 5,000 characters or fewer.");
+  const { error } = await supabase.from("messages").insert({
+    conversation_id: conversationId,
+    sender_id: user.id,
+    message_type: "text",
+    body: text,
+  });
+  if (error) throw error;
+}
