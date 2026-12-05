@@ -127,6 +127,7 @@ export default function ProfileScreen() {
       <Pressable style={[s.button,saving && s.disabled]} disabled={saving} onPress={save}>
         {saving ? <ActivityIndicator color="#fff" /> : <Text style={s.buttonText}>Save profile</Text>}
       </Pressable>
+      <Pressable style={s.notificationButton} onPress={() => router.push("/account-privacy")}><Text style={s.notificationText}>Account & privacy</Text></Pressable>
       <Pressable style={s.signout} onPress={signOut}><Text style={s.signoutText}>Sign out</Text></Pressable>
       <Text style={s.note}>Username: 3–20 lowercase letters, numbers or underscores. Private accounts require approval for new followers. Media visibility rules are still being built; uploaded media remains in your private library.</Text>
     </View>
