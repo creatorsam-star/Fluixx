@@ -93,15 +93,6 @@
       "eas": {
         "projectId": "2c6c4413-0f02-4382-bbac-3857c84afbd0"
       }
-    },
-    "doctor": {
-      "reactNativeDirectoryCheck": {
-        "exclude": [
-          "@open-e2ee/signal-protocol-sdk",
-          "react-native-get-random-values"
-        ],
-        "listUnknownPackages": false
-      }
     }
   }
 }
