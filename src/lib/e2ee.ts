@@ -1,0 +1,260 @@
+import "react-native-get-random-values";
+import * as SQLite from "expo-sqlite";
+import * as SecureStore from "expo-secure-store";
+import {
+  createHostedSignalProtocolClient,
+  hostedSignalProtocolRelayDeviceOwnedIdentity,
+  hostedSignalProtocolRelaySandboxIdentity,
+  type DefaultSignalProtocolClient,
+} from "@open-e2ee/signal-protocol-sdk";
+import { expoStore } from "@open-e2ee/signal-protocol-sdk/local/store/expo";
+import { supabase } from "./supabase";
+import type { ChatMessage } from "./messaging";
+
+const relayUrl = process.env.EXPO_PUBLIC_OPEN_E2EE_SIGNAL_RELAY_URL?.trim();
+const relayMode = process.env.EXPO_PUBLIC_OPEN_E2EE_SIGNAL_RELAY_MODE === "production" ? "production" : "sandbox";
+const DB_NAME = "fluixx-e2ee-message-history.db";
+const DB_KEY_NAME = "fluixx.e2ee.message-history-key.v1";
+
+type WireMessage =
+  | { version: 1; kind: "text"; conversationId: string; body: string; timestamp: number }
+  | { version: 1; kind: "edit"; conversationId: string; targetMessageId: string; body: string; timestamp: number }
+  | { version: 1; kind: "delete"; conversationId: string; targetMessageId: string; timestamp: number };
+
+let clientPromise: Promise<DefaultSignalProtocolClient> | null = null;
+let databasePromise: Promise<SQLite.SQLiteDatabase> | null = null;
+const listeners = new Set<(conversationId: string) => void>();
+
+export const isE2EEConfigured = Boolean(relayUrl);
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
+}
+
+async function openEncryptedHistory(): Promise<SQLite.SQLiteDatabase> {
+  if (databasePromise) return databasePromise;
+  databasePromise = (async () => {
+    const db = await SQLite.openDatabaseAsync(DB_NAME);
+    const cipher = await db.getFirstAsync<{ cipher_version: string }>("PRAGMA cipher_version");
+    if (!cipher?.cipher_version) {
+      await db.closeAsync();
+      throw new Error("Encrypted chat history is unavailable in this app build. Install the FLUIXX development/release build with SQLCipher; Expo Go is not supported.");
+    }
+    let key = await SecureStore.getItemAsync(DB_KEY_NAME);
+    if (!key) {
+      const bytes = new Uint8Array(32);
+      globalThis.crypto.getRandomValues(bytes);
+      key = bytesToHex(bytes);
+      await SecureStore.setItemAsync(DB_KEY_NAME, key, {
+        keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+      });
+    }
+    if (!/^[a-f0-9]{64}$/i.test(key)) throw new Error("Encrypted chat database key is invalid.");
+    await db.execAsync(`PRAGMA key = "x'${key}'"`);
+    // A wrong or missing key must fail before any app data is read or written.
+    await db.getFirstAsync("SELECT count(*) AS count FROM sqlite_master");
+    await db.execAsync(`
+      PRAGMA journal_mode = WAL;
+      CREATE TABLE IF NOT EXISTS e2ee_messages (
+        message_id TEXT PRIMARY KEY NOT NULL,
+        conversation_id TEXT NOT NULL,
+        sender_id TEXT NOT NULL,
+        body TEXT,
+        created_at TEXT NOT NULL,
+        edited_at TEXT,
+        deleted_at TEXT
+      );
+      CREATE INDEX IF NOT EXISTS e2ee_messages_conversation_created
+        ON e2ee_messages(conversation_id, created_at);
+    `);
+    return db;
+  })().catch(error => {
+    databasePromise = null;
+    throw error;
+  });
+  return databasePromise;
+}
+
+function parseWire(content: string): WireMessage | null {
+  try {
+    const value = JSON.parse(content) as Partial<WireMessage>;
+    if (value.version !== 1 || typeof value.conversationId !== "string" ||
+        !/^[0-9a-f-]{36}$/i.test(value.conversationId) ||
+        typeof value.timestamp !== "number" || !Number.isFinite(value.timestamp)) return null;
+    if (value.kind === "text" && typeof value.body === "string" && value.body.length > 0 && value.body.length <= 5000) return value as WireMessage;
+    if (value.kind === "edit" && typeof value.targetMessageId === "string" &&
+        typeof value.body === "string" && value.body.length > 0 && value.body.length <= 5000) return value as WireMessage;
+    if (value.kind === "delete" && typeof value.targetMessageId === "string") return value as WireMessage;
+    return null;
+  } catch { return null; }
+}
+
+async function acceptIncoming(message: {
+  messageId: string;
+  senderId: string;
+  content: string;
+  timestamp: number;
+}) {
+  const wire = parseWire(message.content);
+  if (!wire) return;
+  const db = await openEncryptedHistory();
+  if (wire.kind === "text") {
+    await db.runAsync(
+      "INSERT OR IGNORE INTO e2ee_messages (message_id, conversation_id, sender_id, body, created_at) VALUES (?, ?, ?, ?, ?)",
+      message.messageId, wire.conversationId, message.senderId, wire.body, new Date(wire.timestamp).toISOString(),
+    );
+  } else if (wire.kind === "edit") {
+    await db.runAsync(
+      "UPDATE e2ee_messages SET body = ?, edited_at = ? WHERE message_id = ? AND conversation_id = ? AND deleted_at IS NULL",
+      wire.body, new Date(wire.timestamp).toISOString(), wire.targetMessageId, wire.conversationId,
+    );
+  } else {
+    await db.runAsync(
+      "UPDATE e2ee_messages SET body = NULL, deleted_at = ? WHERE message_id = ? AND conversation_id = ? AND deleted_at IS NULL",
+      new Date(wire.timestamp).toISOString(), wire.targetMessageId, wire.conversationId,
+    );
+  }
+  for (const listener of listeners) listener(wire.conversationId);
+}
+
+export async function startE2EE(onConversationChanged: (conversationId: string) => void) {
+  if (!relayUrl) throw new Error("E2EE Relay URL is not configured.");
+  listeners.add(onConversationChanged);
+  if (!clientPromise) {
+    clientPromise = (async () => {
+      const storage = await expoStore();
+      const getIdentityAssertion = relayMode === "sandbox"
+        ? hostedSignalProtocolRelaySandboxIdentity(storage)
+        : hostedSignalProtocolRelayDeviceOwnedIdentity(storage);
+      const client = await createHostedSignalProtocolClient({
+        adapters: { storage },
+        hosted: { relayUrl, getIdentityAssertion },
+      });
+      client.registerHook("onMessageDecrypted", async envelope => {
+        await acceptIncoming(envelope);
+      });
+      client.startRelaySubscription();
+      return client;
+    })().catch(error => {
+      clientPromise = null;
+      throw error;
+    });
+  }
+  const client = await clientPromise;
+  const db = await openEncryptedHistory();
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) throw error ?? new Error("Sign in to enable encrypted messaging.");
+  const { data: existing, error: lookupError } = await supabase
+    .from("e2ee_accounts").select("relay_user_id").eq("user_id", user.id).maybeSingle();
+  if (lookupError) throw lookupError;
+  if (existing && existing.relay_user_id !== client.userId) {
+    throw new Error("This FLUIXX account is linked to a different encrypted device identity. Use device recovery/linking before replacing it.");
+  }
+  if (!existing) {
+    const { error: insertError } = await supabase.from("e2ee_accounts").insert({
+      user_id: user.id, relay_user_id: client.userId,
+    });
+    if (insertError) throw insertError;
+  }
+  return { client, relayUserId: client.userId, database: db };
+}
+
+export function stopE2EEListener(onConversationChanged: (conversationId: string) => void) {
+  listeners.delete(onConversationChanged);
+}
+
+export async function getE2EEPeerRelayId(peerAppUserId: string): Promise<string> {
+  const { data, error } = await supabase.from("e2ee_accounts")
+    .select("relay_user_id").eq("user_id", peerAppUserId).maybeSingle();
+  if (error) throw error;
+  if (!data?.relay_user_id) {
+    throw new Error("This person has not enabled encrypted messaging on a supported FLUIXX build yet.");
+  }
+  return data.relay_user_id;
+}
+
+export async function listE2EEMessages(conversationId: string, ownRelayUserId: string): Promise<ChatMessage[]> {
+  const db = await openEncryptedHistory();
+  const rows = await db.getAllAsync<{
+    message_id: string; conversation_id: string; sender_id: string; body: string | null;
+    created_at: string; edited_at: string | null; deleted_at: string | null;
+  }>(
+    "SELECT message_id, conversation_id, sender_id, body, created_at, edited_at, deleted_at FROM e2ee_messages WHERE conversation_id = ? ORDER BY created_at ASC LIMIT 500",
+    conversationId,
+  );
+  return rows.map(row => ({
+    id: row.message_id, conversation_id: row.conversation_id, sender_id: row.sender_id,
+    message_type: "text", body: row.body, created_at: row.created_at,
+    edited_at: row.edited_at, deleted_at: row.deleted_at,
+    readByRecipient: row.sender_id === ownRelayUserId ? false : false,
+  }));
+}
+
+async function sendWire(peerRelayUserId: string, wire: WireMessage) {
+  if (!clientPromise) throw new Error("Encrypted messaging is not initialized.");
+  const client = await clientPromise;
+  return client.send(peerRelayUserId, JSON.stringify(wire));
+}
+
+export async function sendE2EEText(conversationId: string, peerRelayUserId: string, body: string): Promise<ChatMessage> {
+  const text = body.trim();
+  if (!text || text.length > 5000) throw new Error("Messages must contain 1–5,000 characters.");
+  const timestamp = Date.now();
+  const result = await sendWire(peerRelayUserId, { version: 1, kind: "text", conversationId, body: text, timestamp });
+  const db = await openEncryptedHistory();
+  await db.runAsync(
+    "INSERT OR IGNORE INTO e2ee_messages (message_id, conversation_id, sender_id, body, created_at) VALUES (?, ?, ?, ?, ?)",
+    result.messageId, conversationId, (await clientPromise)!.userId, text, new Date(result.timestamp || timestamp).toISOString(),
+  );
+  for (const listener of listeners) listener(conversationId);
+  return {
+    id: result.messageId, conversation_id: conversationId, sender_id: (await clientPromise)!.userId,
+    message_type: "text", body: text, created_at: new Date(result.timestamp || timestamp).toISOString(),
+  };
+}
+
+export async function editE2EEText(conversationId: string, peerRelayUserId: string, messageId: string, body: string) {
+  const text = body.trim();
+  if (!text || text.length > 5000) throw new Error("Messages must contain 1–5,000 characters.");
+  const db = await openEncryptedHistory();
+  const row = await db.getFirstAsync<{ created_at: string; sender_id: string; deleted_at: string | null }>(
+    "SELECT created_at, sender_id, deleted_at FROM e2ee_messages WHERE message_id = ? AND conversation_id = ?",
+    messageId, conversationId,
+  );
+  if (!row || row.deleted_at || Date.now() - new Date(row.created_at).getTime() > 15 * 60 * 1000) {
+    throw new Error("This message can no longer be edited.");
+  }
+  const client = await clientPromise!;
+  const timestamp = Date.now();
+  await sendWire(peerRelayUserId, { version: 1, kind: "edit", conversationId, targetMessageId: messageId, body: text, timestamp });
+  await db.runAsync("UPDATE e2ee_messages SET body = ?, edited_at = ? WHERE message_id = ?", text, new Date(timestamp).toISOString(), messageId);
+  for (const listener of listeners) listener(conversationId);
+  void client;
+}
+
+export async function deleteE2EEText(conversationId: string, peerRelayUserId: string, messageId: string) {
+  const db = await openEncryptedHistory();
+  const row = await db.getFirstAsync<{ sender_id: string; deleted_at: string | null }>(
+    "SELECT sender_id, deleted_at FROM e2ee_messages WHERE message_id = ? AND conversation_id = ?",
+    messageId, conversationId,
+  );
+  if (!row || row.deleted_at) return;
+  const client = await clientPromise!;
+  const timestamp = Date.now();
+  await sendWire(peerRelayUserId, { version: 1, kind: "delete", conversationId, targetMessageId: messageId, timestamp });
+  await db.runAsync("UPDATE e2ee_messages SET body = NULL, deleted_at = ? WHERE message_id = ?", new Date(timestamp).toISOString(), messageId);
+  for (const listener of listeners) listener(conversationId);
+  void client;
+}
+
+export async function getE2EESafetyNumber(peerRelayUserId: string) {
+  if (!clientPromise) throw new Error("Encrypted messaging is not initialized.");
+  const client = await clientPromise;
+  return client.verify(peerRelayUserId);
+}
+
+export async function confirmE2EESafetyNumber(confirmation: Parameters<DefaultSignalProtocolClient["confirmSafetyNumber"]>[0]) {
+  if (!clientPromise) throw new Error("Encrypted messaging is not initialized.");
+  const client = await clientPromise;
+  await client.confirmSafetyNumber(confirmation);
+}
