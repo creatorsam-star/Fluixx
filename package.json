@@ -72,5 +72,21 @@
     "features": [
       "llm"
     ]
+  },
+  "expo": {
+    "install": {
+      "exclude": [
+        "react-native-get-random-values"
+      ]
+    },
+    "doctor": {
+      "reactNativeDirectoryCheck": {
+        "exclude": [
+          "@open-e2ee/signal-protocol-sdk",
+          "react-native-get-random-values"
+        ],
+        "listUnknownPackages": false
+      }
+    }
   }
 }
