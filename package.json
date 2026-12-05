@@ -59,7 +59,8 @@
   },
   "overrides": {
     "decode-uri-component": "0.5.1",
-    "expo-modules-core": "57.0.26"
+    "expo-modules-core": "57.0.26",
+    "minimatch": "11.0.8"
   },
   "react-native-executorch": {
     "features": [
