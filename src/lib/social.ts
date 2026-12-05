@@ -79,3 +79,16 @@ export async function respondToFollowRequest(requesterId: string, approve: boole
   });
   if (error) throw error;
 }
+
+export async function getMyFollowCounts(): Promise<{ followers: number; following: number }> {
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  if (!user) return { followers: 0, following: 0 };
+  const [followers, following] = await Promise.all([
+    supabase.from("user_follows").select("*", { count: "exact", head: true }).eq("following_id", user.id).eq("status", "accepted"),
+    supabase.from("user_follows").select("*", { count: "exact", head: true }).eq("follower_id", user.id).eq("status", "accepted"),
+  ]);
+  if (followers.error) throw followers.error;
+  if (following.error) throw following.error;
+  return { followers: followers.count ?? 0, following: following.count ?? 0 };
+}
