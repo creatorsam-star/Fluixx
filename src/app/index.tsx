@@ -65,6 +65,7 @@ export default function HomeScreen() {
   }
 
   return (
+    <>
     <ScrollView style={s.screen} contentContainerStyle={s.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh(true)} tintColor="#A78BFA" />}>
       <View style={s.top}><View><Text style={s.wordmark}>FLUIXX</Text><Text style={s.tagline}>Connect. Create. Share. Experience.</Text></View><Text style={s.live}>● LIVE FEED</Text></View>
       <View style={s.sectionHead}><Text style={s.heading}>Stories</Text><Text style={s.hint}>24-hour moments</Text></View>
@@ -95,6 +96,7 @@ export default function HomeScreen() {
         <Text style={s.viewerExpiry}>Stories disappear after 24 hours.</Text>
       </View>
     </Modal>
+    </>
   );
 }
 
