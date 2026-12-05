@@ -20,7 +20,7 @@ FLUIXX is an Android-first social app in development, combining short-form video
 - Profile creation/editing, private-account setting and follower/following counts.
 - Username discovery, follow actions, follow-request approval and decline.
 - Account blocking and follow-interaction protection.
-- Private media bucket with owner-scoped access, 25 MiB per-file limit, gallery selection, photo capture, private image library and delete controls.
+- Private media bucket with owner-scoped access, 25 MiB per-file limit, gallery selection, photo capture, private media library, delete controls, and native video editing (trim, crop, cover selection, filters, adjustments, speed, text, stickers and drawing).
 - GitHub Actions for Expo Doctor and TypeScript validation.
 
 ## Planned product areas
@@ -43,7 +43,7 @@ FLUIXX is an Android-first social app in development, combining short-form video
 At initial launch, users do not earn money from views, likes, followers, gifts, referrals or livestreams. There is no creator payout or withdrawal system at launch.
 
 ## Current known gaps
-- Live streaming, voice/video calls, AR lenses, advanced filters, duets/stitching, streaks, maps/location sharing, close-friends lists, highlights, saves/reposts/playlists, read receipts, typing indicators, end-to-end encryption and advanced AI generation are not complete.
+- Multi-clip timeline editing, true duet/stitch composition, live streaming, voice/video calls, AR lenses, maps/location sharing, highlights, reposts/playlists, end-to-end encryption and advanced AI generation are not complete.
 - The current feed is a chronological foundation, not a production-grade personalized For You recommendation system.
 - Chat video playback and Realtime updates have been added in code but require Android two-account verification.
 
@@ -73,6 +73,6 @@ Work in small, testable milestones. Do not enable paid infrastructure without re
 - Added database schema for feed interaction signals (impressions, watch time, likes, comments, shares, follows, not-interested and completion), saved posts, remix attribution and private creator daily metric reads.
 - These are backend foundations only. A trusted server-side aggregation job is still required to populate creator metrics, and the client feed still needs ranking integration.
 - Duets/stitching require a complete editor and derivative publishing workflow; the remix attribution column alone is not a finished feature.
-- Snap camera lenses/AR, advanced video editing, streaks, voice/video calling, livestreaming and production AI features are not implemented by this migration.
+- Native video editing is integrated through the MIT-licensed `@dahab-tech/react-native-media-editor` package. It requires a rebuilt development/preview APK (it does not run in Expo Go). Multi-clip composition is still not implemented.
 - End-to-end encryption is not implemented. Do not describe direct messages as E2EE; a reviewed protocol, key lifecycle, multi-device design, recovery policy and migration plan are required before making that claim.
 - Apply the new migration to the connected Supabase project before using its tables. It has not been applied or verified against the live database in this repository update.
