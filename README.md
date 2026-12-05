@@ -24,9 +24,9 @@ FLUIXX is an Android-first social app in development, combining short-form video
 - GitHub Actions for Expo Doctor and TypeScript validation.
 
 ## Planned product areas
-- Public and private video/photo feed, Stories, private Stories, highlights and Memories.
+- Public/follower video-photo feed, 24-hour Stories, likes/comments and basic creator insights are implemented; close-friends lists, highlights and Memories remain planned.
 - Likes, comments, replies, shares, saves, reposts, playlists and trending discovery.
-- Direct and group chat, voice notes, voice calls and video calls.
+- Direct and group chat, attachments and voice notes are implemented at code level; read receipts, typing indicators, voice/video calls remain planned.
 - Creator profiles, analytics and moderation/admin tools.
 - Optional location sharing and maps with privacy controls.
 - AI assistant and optional AI tools for captions, translation, photo/video editing, avatars and generation.
@@ -41,6 +41,11 @@ FLUIXX is an Android-first social app in development, combining short-form video
 
 ## Initial monetisation policy
 At initial launch, users do not earn money from views, likes, followers, gifts, referrals or livestreams. There is no creator payout or withdrawal system at launch.
+
+## Current known gaps
+- Live streaming, voice/video calls, AR lenses, advanced filters, duets/stitching, streaks, maps/location sharing, close-friends lists, highlights, saves/reposts/playlists, read receipts, typing indicators, end-to-end encryption and advanced AI generation are not complete.
+- The current feed is a chronological foundation, not a production-grade personalized For You recommendation system.
+- Chat video playback and Realtime updates have been added in code but require Android two-account verification.
 
 ## Technical and safety notes
 - Message Rescue can restore only content FLUIXX still lawfully retains in the user's own account storage or backups.
