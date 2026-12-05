@@ -15,7 +15,11 @@
       "package": "com.fluixx.social",
       "adaptiveIcon": {
         "backgroundColor": "#080B14"
-      }
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "bundler": "metro"
@@ -39,7 +43,15 @@
         }
       ],
       "expo-notifications",
-      "@dahab-tech/react-native-media-editor"
+      "@dahab-tech/react-native-media-editor",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "FLUIXX uses your camera to record duets and stitch responses.",
+          "microphonePermission": "FLUIXX uses your microphone to record duet and stitch audio.",
+          "recordAudioAndroid": true
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
