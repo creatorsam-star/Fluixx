@@ -27,3 +27,7 @@ jobs:
         run: npx expo-doctor
       - name: Check TypeScript
         run: npm run typecheck
+      - name: Scan client source for leaked secrets
+        run: npm run security:smoke
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
