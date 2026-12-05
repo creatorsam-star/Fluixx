@@ -21,6 +21,9 @@ Deno.serve(async(req:Request)=>{
  const {data:members}=await admin.from("conversation_members").select("user_id").eq("conversation_id",call.conversation_id);
  const memberIds=new Set((members??[]).map((m:any)=>m.user_id));
  if(!memberIds.has(call.caller_id)||!memberIds.has(call.callee_id))return reply({error:"Conversation membership check failed"},403);
+ const {data:blocks,error:blockError}=await admin.from("user_blocks").select("blocker_id").or(`and(blocker_id.eq.${call.caller_id},blocked_id.eq.${call.callee_id}),and(blocker_id.eq.${call.callee_id},blocked_id.eq.${call.caller_id})`).limit(1);
+ if(blockError)return reply({error:"Could not verify call privacy settings"},500);
+ if((blocks??[]).length)return reply({sent:0,reason:"Call blocked by account privacy settings"});
  const {data:tokens,error:tokenError}=await admin.from("device_push_tokens").select("expo_push_token").eq("user_id",call.callee_id).eq("enabled",true);
  if(tokenError)return reply({error:"Could not load recipient devices"},500);
  const valid=(tokens??[]).filter((t:any)=>typeof t.expo_push_token==="string"&&t.expo_push_token.startsWith("ExponentPushToken["));
