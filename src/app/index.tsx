@@ -4,7 +4,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { addPostComment, listPostComments, loadFeed, loadStories, recordStoryView, recordFeedEvent, togglePostLike, toggleSavedPost, listSavedPostIds, type FeedPost, type StoryItem } from "../lib/content";
 
-function VideoClip({ url, style, postId }: { url: string; style: any; postId: string }) {
+function VideoClip({ url, style, postId }: { url: string; style: any; postId?: string }) {
   const player = useVideoPlayer(url, instance => { instance.loop = false; });
   const watchedMs = useRef(0);
   const lastTime = useRef<number | null>(null);
@@ -20,7 +20,7 @@ function VideoClip({ url, style, postId }: { url: string; style: any; postId: st
         watchedMs.current += delta * 1000;
       }
       lastTime.current = current;
-      if (watchedMs.current - lastSent.current >= 5000) {
+      if (postId && watchedMs.current - lastSent.current >= 5000) {
         const batch = Math.floor(watchedMs.current - lastSent.current);
         lastSent.current = watchedMs.current;
         void recordFeedEvent(postId, "watch", batch).catch(() => undefined);
@@ -35,7 +35,7 @@ function VideoClip({ url, style, postId }: { url: string; style: any; postId: st
       timeSub.remove();
       endSub.remove();
       const remaining = Math.floor(watchedMs.current - lastSent.current);
-      if (remaining > 0) void recordFeedEvent(postId, "watch", remaining).catch(() => undefined);
+      if (postId && remaining > 0) void recordFeedEvent(postId, "watch", remaining).catch(() => undefined);
     };
   }, [player, postId]);
 
