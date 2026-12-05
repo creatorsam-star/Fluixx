@@ -3,6 +3,7 @@ import { router, useFocusEffect } from "expo-router";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { supabase } from "../lib/supabase";
 import { getMyProfile, saveMyProfile } from "../lib/profile";
+import { getMyFollowCounts } from "../lib/social";
 
 export default function ProfileScreen() {
   const [loading, setLoading] = useState(true);
@@ -14,6 +15,7 @@ export default function ProfileScreen() {
   const [bio, setBio] = useState("");
   const [hasProfile, setHasProfile] = useState(false);
   const [isPrivate, setIsPrivate] = useState(false);
+  const [followCounts, setFollowCounts] = useState({ followers: 0, following: 0 });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -27,6 +29,7 @@ export default function ProfileScreen() {
       }
       setUserId(user.id);
       setEmail(user.email ?? "");
+      setFollowCounts(await getMyFollowCounts());
       const profile = await getMyProfile(user.id);
       if (profile) {
         setHasProfile(true);
@@ -88,6 +91,7 @@ export default function ProfileScreen() {
       <View style={s.avatar}><Text style={s.initial}>{(displayName || username || "F").slice(0,1).toUpperCase()}</Text></View>
       <Text style={s.title}>{hasProfile ? "Edit your profile" : "Finish your profile"}</Text>
       <Text style={s.email}>{email}</Text>
+      <View style={s.stats}><View style={s.stat}><Text style={s.statNumber}>{followCounts.followers}</Text><Text style={s.statLabel}>Followers</Text></View><View style={s.stat}><Text style={s.statNumber}>{followCounts.following}</Text><Text style={s.statLabel}>Following</Text></View></View>
       <TextInput value={username} onChangeText={setUsername} placeholder="Username (3–20 characters)" placeholderTextColor="#778098" autoCapitalize="none" style={s.input} maxLength={20} />
       <TextInput value={displayName} onChangeText={setDisplayName} placeholder="Display name" placeholderTextColor="#778098" style={s.input} maxLength={40} />
       <TextInput value={bio} onChangeText={setBio} placeholder="Bio (optional, up to 160 characters)" placeholderTextColor="#778098" style={[s.input,s.bio]} multiline maxLength={160} />
@@ -118,6 +122,10 @@ const s=StyleSheet.create({
   signoutText:{color:"#FCA5A5",fontWeight:"700",fontSize:12},
   note:{color:"#69748D",fontSize:10,marginTop:15,textAlign:"center",lineHeight:16},
   privacyRow:{width:"100%",flexDirection:"row",alignItems:"center",gap:14,backgroundColor:"#111827",borderColor:"#303A50",borderWidth:1,borderRadius:13,padding:14,marginTop:2,marginBottom:10},
+  stats:{flexDirection:"row",gap:36,marginBottom:18},
+  stat:{alignItems:"center"},
+  statNumber:{color:"#FFFFFF",fontSize:18,fontWeight:"900"},
+  statLabel:{color:"#929CB2",fontSize:10,marginTop:3},
   privacyTitle:{color:"#FFFFFF",fontSize:13,fontWeight:"800"},
   privacyCopy:{color:"#929CB2",fontSize:10,lineHeight:15,marginTop:4}
 });
