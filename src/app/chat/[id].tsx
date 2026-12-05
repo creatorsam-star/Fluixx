@@ -261,7 +261,12 @@ export default function ChatScreen() {
           setSending(true);
           void supabase.functions.invoke("e2ee-purge-legacy", { body: { conversation_id: id } })
             .then(({ data, error }) => {
-              if (error || !data?.deleted) throw error ?? new Error(data?.error ?? "Legacy history cleanup failed.");
+              if (error) throw error;
+              if (data?.pending_consent) {
+                Alert.alert("Waiting for the other participant", data.message ?? "Your consent is recorded. The other participant must separately confirm within 10 minutes. Nothing has been deleted yet.");
+                return;
+              }
+              if (!data?.deleted) throw new Error(data?.error ?? "Legacy history cleanup failed.");
               Alert.alert("Legacy history deleted", `${data.messages_deleted} old messages deleted. ${data.attachments_removed} unshared attachments removed. ${data.shared_attachments_preserved} attachments still used elsewhere were preserved.`);
               return load();
             })
