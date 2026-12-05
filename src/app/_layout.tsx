@@ -55,6 +55,7 @@ export default function RootLayout() {
         <Tabs.Screen name="go-live" options={{ href: null }} />
         <Tabs.Screen name="live" options={{ href: null }} />
         <Tabs.Screen name="lenses" options={{ href: null }} />
+        <Tabs.Screen name="ai-studio" options={{ href: null }} />
         <Tabs.Screen name="livekit/[type]/[id]" options={{ href: null }} />
       </Tabs>
     </>
