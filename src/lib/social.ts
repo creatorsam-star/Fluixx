@@ -144,3 +144,34 @@ export async function reportUser(targetUserId: string, reason: UserReportReason)
   });
   if (error) throw error;
 }
+
+export async function listMyCloseFriends(): Promise<ConnectionProfile[]> {
+  const user = await supabase.auth.getUser();
+  if (user.error) throw user.error;
+  if (!user.data.user) throw new Error("Sign in to manage close friends.");
+  const { data, error } = await supabase.from("user_close_friends")
+    .select("friend_id, profiles!user_close_friends_friend_id_fkey(id,username,display_name)")
+    .eq("owner_id", user.data.user.id).order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map((row: any) => ({
+    id: row.friend_id,
+    username: row.profiles?.username ?? "unknown",
+    display_name: row.profiles?.display_name ?? "FLUIXX user",
+  }));
+}
+
+export async function addCloseFriend(friendId: string): Promise<void> {
+  const user = await supabase.auth.getUser();
+  if (user.error) throw user.error;
+  if (!user.data.user) throw new Error("Sign in to manage close friends.");
+  const { error } = await supabase.from("user_close_friends").insert({ owner_id: user.data.user.id, friend_id: friendId });
+  if (error) throw error;
+}
+
+export async function removeCloseFriend(friendId: string): Promise<void> {
+  const user = await supabase.auth.getUser();
+  if (user.error) throw user.error;
+  if (!user.data.user) throw new Error("Sign in to manage close friends.");
+  const { error } = await supabase.from("user_close_friends").delete().eq("owner_id", user.data.user.id).eq("friend_id", friendId);
+  if (error) throw error;
+}
