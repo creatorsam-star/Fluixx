@@ -30,7 +30,8 @@ type WireMessage =
   | { version: 1; kind: "text"; conversationId: string; body: string; timestamp: number }
   | { version: 1; kind: "attachment"; conversationId: string; mediaType: "image" | "video" | "voice"; pointer: E2EEAttachmentPointer; caption?: string; timestamp: number }
   | { version: 1; kind: "edit"; conversationId: string; targetMessageId: string; body: string; timestamp: number }
-  | { version: 1; kind: "delete"; conversationId: string; targetMessageId: string; timestamp: number };
+  | { version: 1; kind: "delete"; conversationId: string; targetMessageId: string; timestamp: number }
+  | { version: 1; kind: "read"; conversationId: string; messageIds: string[]; timestamp: number };
 
 let clientPromise: Promise<DefaultSignalProtocolClient> | null = null;
 let databasePromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -82,7 +83,8 @@ async function openEncryptedHistory(): Promise<SQLite.SQLiteDatabase> {
         media_url TEXT,
         created_at TEXT NOT NULL,
         edited_at TEXT,
-        deleted_at TEXT
+        deleted_at TEXT,
+        read_at TEXT
       );
       CREATE INDEX IF NOT EXISTS e2ee_messages_conversation_created
         ON e2ee_messages(conversation_id, created_at);
@@ -116,6 +118,7 @@ function parseWire(content: string): WireMessage | null {
     if (value.kind === "edit" && typeof value.targetMessageId === "string" &&
         typeof value.body === "string" && value.body.length > 0 && value.body.length <= 5000) return value as WireMessage;
     if (value.kind === "delete" && typeof value.targetMessageId === "string") return value as WireMessage;
+    if (value.kind === "read" && Array.isArray(value.messageIds) && value.messageIds.length <= 100 && value.messageIds.every(id => typeof id === "string" && id.length <= 128)) return value as WireMessage;
     return null;
   } catch { return null; }
 }
@@ -149,6 +152,14 @@ async function acceptIncoming(message: {
         await db.runAsync("UPDATE e2ee_messages SET body = ?, edited_at = ? WHERE message_id = ?", pending.body, pending.created_at, message.messageId);
       }
       await db.runAsync("DELETE FROM e2ee_message_mutations WHERE target_message_id = ? AND conversation_id = ?", message.messageId, wire.conversationId);
+    }
+  } else if (wire.kind === "read") {
+    const client = clientPromise ? await clientPromise : null;
+    if (client && message.senderId !== client.userId) {
+      const readAt = new Date(wire.timestamp).toISOString();
+      for (const id of wire.messageIds) {
+        await db.runAsync("UPDATE e2ee_messages SET read_at = ? WHERE message_id = ? AND conversation_id = ? AND sender_id = ? AND deleted_at IS NULL", readAt, id, wire.conversationId, client.userId);
+      }
     }
   } else {
     const original = await db.getFirstAsync<{ sender_id: string; created_at: string; deleted_at: string | null }>(
@@ -272,9 +283,9 @@ export async function listE2EEMessages(conversationId: string, ownRelayUserId: s
   const rows = await db.getAllAsync<{
     message_id: string; conversation_id: string; sender_id: string; body: string | null;
     media_type: string; media_path: string | null; media_url: string | null;
-    created_at: string; edited_at: string | null; deleted_at: string | null;
+    created_at: string; edited_at: string | null; deleted_at: string | null; read_at: string | null;
   }>(
-    "SELECT message_id, conversation_id, sender_id, body, media_type, media_path, media_url, created_at, edited_at, deleted_at FROM e2ee_messages WHERE conversation_id = ? ORDER BY created_at ASC LIMIT 500",
+    "SELECT message_id, conversation_id, sender_id, body, media_type, media_path, media_url, created_at, edited_at, deleted_at, read_at FROM e2ee_messages WHERE conversation_id = ? ORDER BY created_at ASC LIMIT 500",
     conversationId,
   );
   return rows.map(row => ({
@@ -282,7 +293,7 @@ export async function listE2EEMessages(conversationId: string, ownRelayUserId: s
     message_type: (["image", "video", "voice"].includes(row.media_type) ? row.media_type : "text") as ChatMessage["message_type"],
     body: row.body, media_path: row.media_path, media_url: row.media_url ?? undefined, created_at: row.created_at,
     edited_at: row.edited_at, deleted_at: row.deleted_at,
-    readByRecipient: row.sender_id === ownRelayUserId ? false : false,
+    readByRecipient: row.sender_id === ownRelayUserId && row.read_at !== null,
   }));
 }
 
@@ -290,6 +301,27 @@ async function sendWire(peerRelayUserId: string, wire: WireMessage) {
   if (!clientPromise) throw new Error("Encrypted messaging is not initialized.");
   const client = await clientPromise;
   return client.send(peerRelayUserId, JSON.stringify(wire));
+}
+
+export async function sendE2EEReadReceipts(conversationId: string, peerRelayUserId: string, ownRelayUserId: string) {
+  if (!clientPromise || !peerRelayUserId) return;
+  const db = await openEncryptedHistory();
+  const unread = await db.getAllAsync<{ message_id: string }>(
+    "SELECT message_id FROM e2ee_messages WHERE conversation_id = ? AND sender_id = ? AND read_at IS NULL AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 100",
+    conversationId, peerRelayUserId,
+  );
+  if (!unread.length) return;
+  const client = await clientPromise;
+  if (client.userId !== ownRelayUserId) throw new Error("Encrypted device identity changed.");
+  const timestamp = Date.now();
+  await client.send(peerRelayUserId, JSON.stringify({
+    version: 1, kind: "read", conversationId,
+    messageIds: unread.map(row => row.message_id), timestamp,
+  } satisfies WireMessage));
+  const readAt = new Date(timestamp).toISOString();
+  for (const row of unread) {
+    await db.runAsync("UPDATE e2ee_messages SET read_at = ? WHERE message_id = ? AND conversation_id = ? AND sender_id = ?", readAt, row.message_id, conversationId, peerRelayUserId);
+  }
 }
 
 export async function sendE2EEText(conversationId: string, peerRelayUserId: string, body: string): Promise<ChatMessage> {
