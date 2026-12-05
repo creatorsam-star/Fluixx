@@ -33,7 +33,8 @@ FLUIXX is being built Android-first with a **$0 startup budget**. Free-tier serv
 ## Stage 7 — Safety and reliability — BASELINE IMPLEMENTED
 - In-app notifications for follows/likes/comments, private notification access, mark-read controls and server-generated events.
 - Database write throttles for posts, comments, messages, follows and reports.
-- Reporting submission and blocking exist.
+- Reporting submission, staff-only moderation queue and moderation audit trail exist. Staff access requires a trusted app_metadata role claim.
+- Account export/deletion, appeals and full anti-spam monitoring remain.
 - Moderator console, appeals, formal account export/deletion, backup/restore exercises, full anti-spam monitoring and device acceptance tests remain.
 - See [Stage 7](STAGE_7_SAFETY_RELIABILITY.md).
 
