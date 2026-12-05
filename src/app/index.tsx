@@ -177,6 +177,7 @@ const s=StyleSheet.create({
  wordmark:{color:"white",fontSize:27,fontWeight:"900",letterSpacing:3},tagline:{color:"#9099B0",fontSize:11,marginTop:4},
  live:{color:"#A7F3D0",fontSize:9,fontWeight:"800",letterSpacing:1},
  sectionHead:{flexDirection:"row",justifyContent:"space-between",alignItems:"center",marginTop:8,marginBottom:13},
+ feedTabs:{flexDirection:"row",alignItems:"center",gap:8,marginBottom:14},feedTab:{paddingVertical:8,paddingHorizontal:14,borderRadius:20,backgroundColor:"#151C2B"},feedTabActive:{backgroundColor:"#4C348F"},feedTabText:{color:"#9AA3B8",fontSize:12,fontWeight:"700"},feedTabTextActive:{color:"white"},feedRefresh:{marginLeft:"auto",padding:8},
  heading:{color:"#F4F5FA",fontSize:19,fontWeight:"800"},hint:{color:"#828CA4",fontSize:10},
  storyRow:{gap:14,paddingBottom:22},story:{width:64,alignItems:"center"},storyRing:{width:58,height:58,borderRadius:29,borderWidth:2,borderColor:"#8B5CF6",padding:3,alignItems:"center",justifyContent:"center",backgroundColor:"#202940"},
  storyImage:{width:48,height:48,borderRadius:24},storyInitial:{color:"#E9E6FF",fontSize:20},storyName:{color:"#AAB2C5",fontSize:10,marginTop:5},
