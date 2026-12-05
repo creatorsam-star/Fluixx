@@ -29,7 +29,7 @@ function VideoClip({ url, style, postId }: { url: string; style: any; postId?: s
     const endSub = player.addListener("playToEnd", () => {
       if (completed.current) return;
       completed.current = true;
-      void recordFeedEvent(postId, "complete").catch(() => undefined);
+      if (postId) void recordFeedEvent(postId, "complete").catch(() => undefined);
     });
     return () => {
       timeSub.remove();
