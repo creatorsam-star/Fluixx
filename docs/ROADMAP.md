@@ -7,35 +7,37 @@ This roadmap is designed around a **$0 startup budget**. Free tiers are for deve
 - MVP scope and deferred-feature priorities defined.
 - Premium target, launch promotion rules, and no-creator-payout policy documented.
 - Privacy, data-handling, age-safety, moderation, and feature-risk baselines documented.
-- Technical direction recorded; backend provider remains open pending free-tier/security comparison.
 - See [Stage 0 Foundation](STAGE_0_FOUNDATION.md).
 
-## Stage 1 — App foundation — IMPLEMENTED; VALIDATION PENDING
+## Stage 1 — App foundation — IMPLEMENTED; AUTOMATED CHECKS PASSED
 - Expo / React Native TypeScript project manifest and configuration added.
-- Expo Router root navigation and Home, Discover, Create, Inbox, and Profile screens added.
-- Initial FLUIXX visual theme and Android app identifiers added.
+- Expo Router navigation and Home, Discover, Create, Inbox, and Profile screens added.
+- FLUIXX visual theme and Android app identifiers added.
 - Environment-variable example and Git secret/build ignore rules added.
-- GitHub Actions validation workflow added for dependency compatibility, Expo Doctor, and TypeScript.
-- First CI run and Android device/tab verification remain outstanding.
+- GitHub Actions dependency checks, Expo Doctor, and TypeScript validation passed.
+- Android device launch and tab verification remain outstanding.
 - See [Stage 1 App Foundation](STAGE_1_APP_FOUNDATION.md).
 
-## Stage 2 — Identity and profiles — FOUNDATION COMMITTED; BACKEND PENDING
-- Email/password sign-up and sign-in UI added.
-- Supabase client wiring with publishable-key-only configuration added.
-- Profile data helper and validation added.
-- SQL migration drafted for profiles, case-insensitive usernames, and owner-only insert/update RLS.
-- Dedicated FLUIXX backend, migration application, onboarding/edit profile UI, password reset, session restoration, and live tests remain outstanding.
-- Existing OmniBiz Supabase project is not to be reused or modified.
+## Stage 2 — Identity and profiles — BACKEND FOUNDATION IMPLEMENTED
+- Dedicated FLUIXX Supabase project created separately from OmniBiz.
+- Profiles table, username constraints, and row-level security applied.
+- Supabase client uses the public publishable key; no service-role key is in the app.
+- Email/password sign-up, sign-in, password-reset request, session restoration, and profile onboarding/edit UI added.
+- Email confirmation and password recovery deep-link completion, real-device email tests, and cross-account authorization tests remain outstanding.
+- Private-account/follow-approval controls remain disabled until their full policies exist.
+- See [Stage 2 Identity](STAGE_2_IDENTITY.md).
 
-## Stage 3 — Media MVP
-- Photo/video selection and capture.
-- Upload progress, retry, compression, and drafts.
-- Server-side media metadata and access rules.
-- Basic vertical feed and pagination.
+## Stage 3 — Media MVP — PRIVATE STORAGE FOUNDATION IMPLEMENTED
+- Private `user-media` Storage bucket created with a 25 MiB per-file cap and image/video MIME allowlist.
+- Owner-folder Storage policies and owner-only media metadata table with RLS applied.
+- Upload, list, temporary signed URL, and delete helpers added.
+- Native camera/gallery picker, upload progress/retry, compression, drafts, feed publishing, and pagination remain to implement and test.
+- Public media delivery is intentionally not enabled.
+- See [Stage 3 Media](STAGE_3_MEDIA.md).
 
 ## Stage 4 — Interactions and messaging
 - Likes, comments, replies, saves, shares.
-- Direct text chat.
+- Direct text chat and group messaging.
 - Voice notes after storage, permission, and retention design.
 - Notifications with user controls.
 
