@@ -1,38 +1,37 @@
 # FLUIXX Stage 2 — Identity and Profiles
 
-**Status: Initial client-side auth/profile foundation and database migration drafted. Backend project connection and live auth verification are pending.**
+**Status: Supabase project connected; email/password auth and profile onboarding implemented. Live end-to-end email verification and Android device testing are still pending.**
 
-## Added
-- Pinned Supabase JS client and React Native AsyncStorage dependencies.
-- Profile tab entry point to the sign-in/sign-up screen.
-- Email/password sign-up and sign-in screen.
-- Password minimum length check (8 characters).
-- Email verification messaging when Supabase does not immediately create a session.
-- No-secret Supabase client configuration using Expo public URL and publishable key variables.
-- Profile data helper with username/display-name/bio validation.
-- SQL migration for user-owned profiles with RLS, unique case-insensitive usernames, and ownership checks.
-- A preview route remains available while the backend is unconfigured.
+## Dedicated backend
+- Project: FLUIXX
+- Project ref: `vgvgszpcptmfziwnmlye`
+- Region: `eu-west-1`
+- Project URL: `https://vgvgszpcptmfziwnmlye.supabase.co`
+- The project is separate from OmniBiz. No OmniBiz database, tables, or settings were changed.
+- Profile migration `create_fluixx_profiles` was applied and verified.
+- Security advisor returned no findings at the time of the check.
 
-## Backend safety
-A connected Supabase account currently contains a project named OmniBiz. FLUIXX must not reuse or modify that unrelated project. Create a separate FLUIXX project only after confirming the correct organization and reviewing the quoted cost. The migration in this repository is not applied to any live database.
+## Implemented in the app
+- Supabase client configured with the FLUIXX project URL and publishable key.
+- AsyncStorage-backed session persistence and automatic token refresh.
+- Email/password sign-up and sign-in.
+- Email verification notice when sign-up does not return an active session.
+- Password reset request by email.
+- Profile loading, first-time profile creation, profile editing, and sign-out.
+- Username validation (3–20 lowercase letters, numbers, or underscores), display name (1–40 characters), and bio (up to 160 characters).
+- Profile upsert is protected by row-level security ownership checks.
 
-## Required environment variables
-Copy `.env.example` to `.env` and set:
-- `EXPO_PUBLIC_SUPABASE_URL`
-- `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+## Public-key safety
+The mobile app contains only the Supabase publishable key, which is intended for client applications. No service-role key or secret key is present in the app or repository. RLS is mandatory because publishable keys are public.
 
-Only a publishable key belongs in the mobile app. Never add a service-role or secret key to Expo environment variables or GitHub.
+## Database and privacy limits
+- The profiles table currently has a public-read policy. Do not store sensitive personal information in profile fields.
+- Private-account mode, follow approvals, and restricted profile visibility are not enabled yet and are not offered as a working feature in this screen.
+- Password reset emails can be requested, but the full mobile deep-link flow for setting a new password still needs implementation.
+- Email verification behavior and delivery must be tested with a real email address before public launch.
 
 ## Remaining Stage 2 work
-- Connect a dedicated FLUIXX Supabase project.
-- Apply and verify the profile migration and RLS policies.
-- Finish profile onboarding and profile editing UI.
-- Add password reset and sign-out/session restoration flows.
-- Test duplicate usernames, invalid inputs, unverified email, expired sessions, and cross-user access denial.
+- Implement native deep-link handling for email confirmation and password recovery.
+- Test registration, verification, login, session restoration, sign-out, reset flow, duplicate usernames, invalid inputs, and cross-user access denial.
 - Run CI and Android device checks.
-
-## Username rules
-3–20 lowercase letters, numbers, or underscores. Display name: 1–40 characters. Bio: up to 160 characters. Username uniqueness is case-insensitive.
-
-## Security note
-Public profile visibility is currently the baseline policy in the migration. Private-account follow approval and restricted profile fields must be implemented before private-account functionality is advertised. RLS must be expanded when social graph and privacy tables are added.
+- Add private-account/follow-approval policies only when their complete privacy model is implemented.
