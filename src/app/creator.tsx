@@ -65,9 +65,10 @@ export default function CreatorScreen() {
     const rows30=metrics.filter(row=>row.metric_date>=dateKey(new Date(Date.now()-29*DAY))&&row.metric_date<=today);
     const totals=(rows:DailyMetric[])=>({impressions:sum(rows,"impressions"),likes:sum(rows,"likes"),comments:sum(rows,"comments"),shares:sum(rows,"shares"),posts:sum(rows,"post_count")});
     const a=totals(rows7), b=totals(rows30);
-    const engagement=b.impressions?((b.likes+b.comments+b.shares)/b.impressions)*100:0;
+    const engagement7=a.impressions?((a.likes+a.comments+a.shares)/a.impressions)*100:0;
+    const engagement30=b.impressions?((b.likes+b.comments+b.shares)/b.impressions)*100:0;
     const best=days.reduce((best,item)=>Math.max(best,Number(item.row?.impressions??0)),0);
-    return {days,a,b,engagement,best};
+    return {days,a,b,engagement7,engagement30,best};
   },[metrics]);
 
   async function save(){
@@ -87,7 +88,7 @@ export default function CreatorScreen() {
       <View style={s.stat}><Text style={s.number}>{compact(analytics.a.likes)}</Text><Text style={s.label}>Likes</Text></View>
       <View style={s.stat}><Text style={s.number}>{compact(analytics.a.comments)}</Text><Text style={s.label}>Comments</Text></View>
       <View style={s.stat}><Text style={s.number}>{compact(analytics.a.shares)}</Text><Text style={s.label}>Shares</Text></View>
-      <View style={s.stat}><Text style={s.number}>{analytics.engagement.toFixed(1)}%</Text><Text style={s.label}>Engagement · 30d</Text></View>
+      <View style={s.stat}><Text style={s.number}>{analytics.engagement7.toFixed(1)}%</Text><Text style={s.label}>Engagement · 7d</Text></View>
       <View style={s.stat}><Text style={s.number}>{followerCount}</Text><Text style={s.label}>Followers</Text></View>
     </View>
     <MiniBarChart title="Daily reach" subtitle="Post impressions by day · last 7 days" values={analytics.days.map(({key,row})=>({label:new Date(key+"T12:00:00").toLocaleDateString(undefined,{weekday:"short"}),value:Number(row?.impressions??0)}))}/>
