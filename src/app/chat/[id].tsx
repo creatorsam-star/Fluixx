@@ -143,6 +143,10 @@ export default function ChatScreen() {
       <Stack.Screen options={{ title: "FLUIXX Chat", headerStyle: { backgroundColor: "#080B14" }, headerTintColor: "#fff",
         headerRight: () => <View style={{flexDirection:"row",gap:14}}><Pressable onPress={()=>void startCall("audio")}><Text style={{color:"#C4B5FD",fontWeight:"800"}}>☎</Text></Pressable><Pressable onPress={()=>void startCall("video")}><Text style={{color:"#C4B5FD",fontWeight:"800"}}>▣</Text></Pressable></View>
       }} />
+      <View style={s.securityNotice}>
+        <Text style={s.securityTitle}>🔒 Transport encryption only — not end-to-end encrypted</Text>
+        <Text style={s.securityCopy}>Chat text and attachments are not yet protected by device-to-device encryption. Do not send passwords, financial details, or highly sensitive information here.</Text>
+      </View>
       {loading ? <ActivityIndicator color="#A78BFA" style={{ flex: 1 }} /> : (
         <FlatList style={s.list} contentContainerStyle={s.messages} data={messages} keyExtractor={item => item.id}
           ListHeaderComponent={typingUser ? <Text style={s.typing}>Someone is typing…</Text> : null}
@@ -173,7 +177,7 @@ export default function ChatScreen() {
 }
 
 const s = StyleSheet.create({
- screen:{flex:1,backgroundColor:"#080B14"},list:{flex:1},messages:{padding:16,gap:10,flexGrow:1,justifyContent:"flex-end"},
+ screen:{flex:1,backgroundColor:"#080B14"},securityNotice:{marginHorizontal:12,marginTop:8,padding:10,borderRadius:10,backgroundColor:"#39251D",borderWidth:1,borderColor:"#9A5B32"},securityTitle:{color:"#FCD3A5",fontSize:11,fontWeight:"900"},securityCopy:{color:"#F4C9A5",fontSize:10,lineHeight:14,marginTop:4},list:{flex:1},messages:{padding:16,gap:10,flexGrow:1,justifyContent:"flex-end"},
  bubble:{maxWidth:"82%",padding:12,borderRadius:15},mine:{alignSelf:"flex-end",backgroundColor:"#6545D9",borderBottomRightRadius:4},theirs:{alignSelf:"flex-start",backgroundColor:"#172033",borderBottomLeftRadius:4},
  body:{color:"white",fontSize:14,lineHeight:20},time:{color:"#C6BDF5",fontSize:9,marginTop:5,alignSelf:"flex-end"},empty:{color:"#929BB0",textAlign:"center",marginTop:30,lineHeight:20},
  composer:{flexDirection:"row",alignItems:"flex-end",padding:10,gap:6,borderTopWidth:1,borderTopColor:"#202A3D"},
