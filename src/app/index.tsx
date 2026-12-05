@@ -10,6 +10,7 @@ function VideoClip({ url, style, postId }: { url: string; style: any; postId?: s
   const lastTime = useRef<number | null>(null);
   const lastSent = useRef(0);
   const completed = useRef(false);
+  const trackedPostId = postId;
 
   useEffect(() => {
     player.timeUpdateEventInterval = 1;
@@ -20,24 +21,24 @@ function VideoClip({ url, style, postId }: { url: string; style: any; postId?: s
         watchedMs.current += delta * 1000;
       }
       lastTime.current = current;
-      if (postId && watchedMs.current - lastSent.current >= 5000) {
+      if (trackedPostId && watchedMs.current - lastSent.current >= 5000) {
         const batch = Math.floor(watchedMs.current - lastSent.current);
         lastSent.current = watchedMs.current;
-        void recordFeedEvent(postId, "watch", batch).catch(() => undefined);
+        void recordFeedEvent(trackedPostId, "watch", batch).catch(() => undefined);
       }
     });
     const endSub = player.addListener("playToEnd", () => {
       if (completed.current) return;
       completed.current = true;
-      if (postId) void recordFeedEvent(postId, "complete").catch(() => undefined);
+      if (trackedPostId) void recordFeedEvent(trackedPostId, "complete").catch(() => undefined);
     });
     return () => {
       timeSub.remove();
       endSub.remove();
       const remaining = Math.floor(watchedMs.current - lastSent.current);
-      if (postId && remaining > 0) void recordFeedEvent(postId, "watch", remaining).catch(() => undefined);
+      if (trackedPostId && remaining > 0) void recordFeedEvent(trackedPostId, "watch", remaining).catch(() => undefined);
     };
-  }, [player, postId]);
+  }, [player, trackedPostId]);
 
   return <VideoView player={player} style={style} nativeControls contentFit="cover" />;
 }
