@@ -67,3 +67,12 @@ Work in small, testable milestones. Do not enable paid infrastructure without re
 - [Android, email and push setup](docs/ANDROID_EMAIL_PUSH_SETUP.md)
 - [Stage 8 Premium](docs/STAGE_8_PREMIUM.md)
 - [Build roadmap](docs/ROADMAP.md)
+
+
+## December 2026 feature foundation update
+- Added database schema for feed interaction signals (impressions, watch time, likes, comments, shares, follows, not-interested and completion), saved posts, remix attribution and private creator daily metric reads.
+- These are backend foundations only. A trusted server-side aggregation job is still required to populate creator metrics, and the client feed still needs ranking integration.
+- Duets/stitching require a complete editor and derivative publishing workflow; the remix attribution column alone is not a finished feature.
+- Snap camera lenses/AR, advanced video editing, streaks, voice/video calling, livestreaming and production AI features are not implemented by this migration.
+- End-to-end encryption is not implemented. Do not describe direct messages as E2EE; a reviewed protocol, key lifecycle, multi-device design, recovery policy and migration plan are required before making that claim.
+- Apply the new migration to the connected Supabase project before using its tables. It has not been applied or verified against the live database in this repository update.
