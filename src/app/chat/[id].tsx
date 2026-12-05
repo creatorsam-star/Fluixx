@@ -49,10 +49,10 @@ export default function ChatScreen() {
       if (userError || !user) throw userError ?? new Error("Sign in to open this chat.");
       setMyId(user.id);
       if (isE2EEConfigured) {
-        const { client, relayUserId } = await startE2EE(e2eeListener);
+        const { relayUserId } = await startE2EE(e2eeListener);
         relayIdRef.current = relayUserId;
         setMyRelayId(relayUserId);
-        setE2eeActive(true);
+        setPeerRelayId("");
         const { data: members, error: memberError } = await supabase.from("conversation_members").select("user_id").eq("conversation_id", id);
         if (memberError) throw memberError;
         const peer = (members ?? []).find(row => row.user_id !== user.id);
@@ -60,11 +60,13 @@ export default function ChatScreen() {
         const peerId = await getE2EEPeerRelayId(peer.user_id);
         setPeerRelayId(peerId);
         setMessages(await listE2EEMessages(id, relayUserId));
+        setE2eeActive(true);
       } else {
         const rows = await listMessages(id);
         setMessages(rows);
       }
     } catch (error) {
+      if (isE2EEConfigured) setE2eeActive(false);
       Alert.alert("Chat unavailable", error instanceof Error ? error.message : "Please try again.");
     } finally { setLoading(false); }
   }, [id, e2eeListener]);
