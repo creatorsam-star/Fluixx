@@ -45,7 +45,7 @@ Deno.serve(async (req: Request) => {
     const conversationIds = (memberships.data ?? []).map(row => row.conversation_id);
     const [conversations, messages] = conversationIds.length ? await Promise.all([
       admin.from("conversations").select("*").in("id", conversationIds),
-      admin.from("messages").select("*").in("conversation_id", conversationIds).eq("sender_id", user.id).order("created_at", { ascending: true }),
+      admin.from("messages").select("*").in("conversation_id", conversationIds).order("created_at", { ascending: true }),
     ]) : [{ data: [], error: null }, { data: [], error: null }];
     if (conversations.error || messages.error) return json({ error: "Conversation data could not be exported. Please retry." }, 500);
     return json({
@@ -63,7 +63,7 @@ Deno.serve(async (req: Request) => {
       reports_submitted: reports.data,
       conversation_memberships: memberships.data,
       conversations: conversations.data,
-      messages_sent_by_you_in_joined_conversations: messages.data,
+      messages_in_your_joined_conversations: messages.data,
       notifications: notifications.data,
       creator_settings: creator.data,
       push_devices: push.data,
