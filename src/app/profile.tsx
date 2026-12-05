@@ -23,6 +23,22 @@ export default function ProfileScreen() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
+      // Check the persisted session first. On a fresh install, Supabase can
+      // return AuthSessionMissingError from getUser() when no one has signed in.
+      // That is a normal signed-out state, not a profile-loading failure.
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!session) {
+        setUserId(null);
+        setHasProfile(false);
+        setEmail("");
+        setUsername("");
+        setDisplayName("");
+        setBio("");
+        setIsPrivate(false);
+        return;
+      }
+
       const { data: { user }, error } = await supabase.auth.getUser();
       if (error) throw error;
       if (!user) {
