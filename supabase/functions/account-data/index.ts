@@ -73,20 +73,36 @@ Deno.serve(async (req: Request) => {
 
   if (action === "delete") {
     if (body?.confirm !== "DELETE_MY_FLUIXX_ACCOUNT") return json({ error: "Explicit deletion confirmation is required." }, 400);
-    // All user uploads and chat attachments are stored directly under the user's UUID folder.
+    // Collect every file recursively before deleting anything. Storage folders
+    // are returned without an object id; actual files have ids.
     const bucket = admin.storage.from("user-media");
-    let offset = 0;
-    while (true) {
-      const listed = await bucket.list(user.id, { limit: 500, offset });
-      if (listed.error) return json({ error: "Could not prepare your stored media for deletion. No account deletion was performed." }, 500);
-      const entries = listed.data ?? [];
-      const paths = entries.filter(item => item.name && item.id).map(item => `${user.id}/${item.name}`);
-      for (let start = 0; start < paths.length; start += 100) {
-        const removed = await bucket.remove(paths.slice(start, start + 100));
-        if (removed.error) return json({ error: "Could not remove all of your stored media. No account deletion was performed." }, 500);
+    const collectFiles = async (folder: string): Promise<string[]> => {
+      const files: string[] = [];
+      let offset = 0;
+      while (true) {
+        const listed = await bucket.list(folder, { limit: 500, offset });
+        if (listed.error) throw new Error("Could not enumerate stored media.");
+        const entries = listed.data ?? [];
+        for (const entry of entries) {
+          if (!entry.name) continue;
+          const path = folder + "/" + entry.name;
+          if (entry.id) files.push(path);
+          else files.push(...await collectFiles(path));
+        }
+        if (entries.length < 500) break;
+        offset += entries.length;
       }
-      if (entries.length < 500) break;
-      offset += entries.length;
+      return files;
+    };
+    let storedPaths: string[];
+    try {
+      storedPaths = await collectFiles(user.id);
+    } catch {
+      return json({ error: "Could not prepare all stored media for deletion. No account deletion was performed." }, 500);
+    }
+    for (let start = 0; start < storedPaths.length; start += 100) {
+      const removed = await bucket.remove(storedPaths.slice(start, start + 100));
+      if (removed.error) return json({ error: "Could not remove all stored media. No account deletion was performed." }, 500);
     }
     const { error: deleteError } = await admin.auth.admin.deleteUser(user.id, false);
     if (deleteError) return json({ error: "Your media was removed, but account deletion did not complete. Contact FLUIXX support before retrying." }, 500);
