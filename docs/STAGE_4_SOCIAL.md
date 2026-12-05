@@ -17,6 +17,6 @@ The write RPCs are SECURITY DEFINER because direct table writes are revoked and 
 ## Remaining
 - Profile privacy toggle is enabled; follow approval is enforced for new follow relationships. End-to-end private content authorization remains outstanding.
 - Block, mute and report controls.
-- Follower/following lists and counts.
+- Follower/following counts and list screens are available; users can unfollow from the Following list.
 - Real multi-account tests for follow, private request, accept, decline, unfollow and cross-account denial.
 - Direct/group messaging is not implemented yet.
