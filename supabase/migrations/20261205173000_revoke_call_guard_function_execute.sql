@@ -1,0 +1,1 @@
+revoke all on function private.guard_call_session_update() from public, anon, authenticated;
