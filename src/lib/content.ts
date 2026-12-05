@@ -1,0 +1,148 @@
+import { supabase } from "./supabase";
+
+export type FeedPost = {
+  id: string;
+  author_id: string;
+  media_path: string;
+  media_type: "image" | "video";
+  caption: string;
+  visibility: "public" | "followers";
+  created_at: string;
+  author?: { username: string; display_name: string } | null;
+  mediaUrl?: string;
+  likeCount: number;
+  commentCount: number;
+  likedByMe: boolean;
+};
+
+export type StoryItem = {
+  id: string;
+  author_id: string;
+  media_path: string;
+  media_type: "image" | "video";
+  caption: string;
+  audience: "public" | "followers" | "close_friends";
+  expires_at: string;
+  created_at: string;
+  author?: { username: string; display_name: string } | null;
+  mediaUrl?: string;
+};
+
+async function currentUserId() {
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error) throw error;
+  if (!user) throw new Error("Sign in to use FLUIXX.");
+  return user.id;
+}
+
+async function signedMedia(path: string) {
+  const { data, error } = await supabase.storage.from("user-media").createSignedUrl(path, 300);
+  if (error) throw error;
+  return data.signedUrl;
+}
+
+export async function publishPost(mediaPath: string, mediaType: "image" | "video", caption: string, visibility: "public" | "followers") {
+  const userId = await currentUserId();
+  const { data, error } = await supabase.from("posts").insert({
+    author_id: userId, media_path: mediaPath, media_type: mediaType,
+    caption: caption.trim().slice(0, 2200), visibility,
+  }).select("id").single();
+  if (error) throw error;
+  return data.id as string;
+}
+
+export async function publishStory(mediaPath: string, mediaType: "image" | "video", caption: string, audience: "public" | "followers" = "followers") {
+  const userId = await currentUserId();
+  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await supabase.from("stories").insert({
+    author_id: userId, media_path: mediaPath, media_type: mediaType,
+    caption: caption.trim().slice(0, 500), audience, expires_at: expiresAt,
+  }).select("id").single();
+  if (error) throw error;
+  return data.id as string;
+}
+
+export async function loadFeed(limit = 30): Promise<FeedPost[]> {
+  const userId = await currentUserId();
+  const { data, error } = await supabase.from("posts")
+    .select("id, author_id, media_path, media_type, caption, visibility, created_at, profiles(username,display_name)")
+    .order("created_at", { ascending: false }).limit(Math.min(Math.max(limit, 1), 50));
+  if (error) throw error;
+  const rows = data ?? [];
+  const ids = rows.map(row => row.id);
+  const [likesResult, commentsResult] = ids.length ? await Promise.all([
+    supabase.from("post_likes").select("post_id,user_id").in("post_id", ids),
+    supabase.from("post_comments").select("post_id").in("post_id", ids),
+  ]) : [{ data: [], error: null }, { data: [], error: null }];
+  if (likesResult.error) throw likesResult.error;
+  if (commentsResult.error) throw commentsResult.error;
+  return Promise.all(rows.map(async (row: any) => {
+    let mediaUrl: string | undefined;
+    try { mediaUrl = await signedMedia(row.media_path); } catch { /* content may have been removed */ }
+    const likes = (likesResult.data ?? []).filter(item => item.post_id === row.id);
+    return {
+      ...row, author: Array.isArray(row.profiles) ? row.profiles[0] : row.profiles,
+      mediaUrl, likeCount: likes.length, likedByMe: likes.some(item => item.user_id === userId),
+      commentCount: (commentsResult.data ?? []).filter(item => item.post_id === row.id).length,
+    } as FeedPost;
+  }));
+}
+
+export async function togglePostLike(postId: string, liked: boolean) {
+  const userId = await currentUserId();
+  const result = liked
+    ? await supabase.from("post_likes").delete().eq("post_id", postId).eq("user_id", userId)
+    : await supabase.from("post_likes").insert({ post_id: postId, user_id: userId });
+  if (result.error) throw result.error;
+}
+
+export async function listPostComments(postId: string) {
+  const { data, error } = await supabase.from("post_comments")
+    .select("id,author_id,body,created_at,profiles(username,display_name)")
+    .eq("post_id", postId).order("created_at", { ascending: true }).limit(100);
+  if (error) throw error;
+  return (data ?? []).map((row: any) => ({ ...row, author: Array.isArray(row.profiles) ? row.profiles[0] : row.profiles }));
+}
+
+export async function addPostComment(postId: string, body: string) {
+  const userId = await currentUserId();
+  const text = body.trim();
+  if (!text || text.length > 2000) throw new Error("Comments must contain 1–2,000 characters.");
+  const { error } = await supabase.from("post_comments").insert({ post_id: postId, author_id: userId, body: text });
+  if (error) throw error;
+}
+
+export async function loadStories(): Promise<StoryItem[]> {
+  await currentUserId();
+  const { data, error } = await supabase.from("stories")
+    .select("id,author_id,media_path,media_type,caption,audience,expires_at,created_at,profiles(username,display_name)")
+    .gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(40);
+  if (error) throw error;
+  return Promise.all((data ?? []).map(async (row: any) => {
+    let mediaUrl: string | undefined;
+    try { mediaUrl = await signedMedia(row.media_path); } catch { /* expired or inaccessible */ }
+    return { ...row, author: Array.isArray(row.profiles) ? row.profiles[0] : row.profiles, mediaUrl } as StoryItem;
+  }));
+}
+
+export async function recordStoryView(storyId: string) {
+  const userId = await currentUserId();
+  const { error } = await supabase.from("story_views").upsert({ story_id: storyId, viewer_id: userId }, { onConflict: "story_id,viewer_id" });
+  if (error) throw error;
+}
+
+export async function saveCreatorSettings(category: string, websiteUrl: string) {
+  const userId = await currentUserId();
+  const { error } = await supabase.from("creator_settings").upsert({
+    user_id: userId, creator_mode: true, category: category.trim().slice(0, 40),
+    website_url: websiteUrl.trim() || null, updated_at: new Date().toISOString(),
+  });
+  if (error) throw error;
+}
+
+export async function getCreatorSettings() {
+  const userId = await currentUserId();
+  const { data, error } = await supabase.from("creator_settings").select("*").eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  return data;
+}
