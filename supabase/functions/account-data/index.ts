@@ -164,9 +164,20 @@ Deno.serve(async (req: Request) => {
       }
       removedCount += batch.length;
     }
+    // Revoke all active sessions and refresh tokens before deleting the account.
+    // Access JWTs already issued may remain cryptographically valid until expiry;
+    // sensitive server operations must continue to validate the live session.
+    const { error: revokeError } = await admin.auth.admin.signOut(jwt, "global");
+    if (revokeError) {
+      return json({
+        error: "Stored media was removed, but active sessions could not be revoked, so account deletion was stopped. Contact FLUIXX support.",
+        media_files_removed: removedCount,
+      }, 500);
+    }
+
     const { error: deleteError } = await admin.auth.admin.deleteUser(user.id, false);
-    if (deleteError) return json({ error: "Your media was removed, but account deletion did not complete. Contact FLUIXX support before retrying." }, 500);
-    return json({ deleted: true, message: "Your FLUIXX account and associated database records have been deleted. Some already-issued access tokens may remain valid until they expire." });
+    if (deleteError) return json({ error: "Your media was removed and sessions were revoked, but account deletion did not complete. Contact FLUIXX support." }, 500);
+    return json({ deleted: true, sessions_revoked: true, message: "Your FLUIXX account, active sessions, and associated database records have been deleted. Previously issued access JWTs may remain valid until expiry; protected operations must reject revoked sessions." });
   }
 
   return json({ error: "Unsupported action." }, 400);
