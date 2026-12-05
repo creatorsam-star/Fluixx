@@ -205,7 +205,7 @@ export async function startE2EE(onConversationChanged: (conversationId: string) 
     })().catch(async error => {
       clientPromise = null;
       if (currentProtocolStore) {
-        await currentProtocolStore.close().catch(() => undefined);
+        try { currentProtocolStore.close(); } catch { /* best-effort store cleanup */ }
         currentProtocolStore = null;
       }
       throw error;
