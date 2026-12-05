@@ -31,16 +31,11 @@ In the Relay Console, configure:
 
 The public key is safe to share with the Relay Console. Never request or export the private key.
 
-## 3. Configure Supabase Edge Function secrets
+## 3. Supabase signing-key custody
 
-In Supabase Dashboard → Project Settings → Edge Functions → Secrets, add:
+The private JWK and fixed issuer/audience/key ID are already stored in Supabase Vault. The public Edge Function can read the config only through a function granted to `service_role`; anon and authenticated users cannot execute that reader.
 
-- `E2EE_RELAY_PRIVATE_JWK`: the complete JSON contents of `e2ee-relay-private.jwk.json`
-- `E2EE_RELAY_KID`: `fluixx-e2ee-sandbox-2026-01`
-- `E2EE_RELAY_ISSUER`: the exact issuer configured in the Relay Console
-- `E2EE_RELAY_AUDIENCE`: `fluixx-signal-relay-sandbox`
-- `E2EE_RELAY_PUBLISHABLE_KEY`: the Sandbox publishable key
-- `E2EE_RELAY_ENVIRONMENT`: `sandbox`
+After you create the Relay Sandbox, provide its connection URL and publishable key. Those two public environment values still need to be added to the Vault config and the EAS build environment. Do not send or expose a private key.
 
 The Edge Function signs short-lived (five-minute) ES256 assertions only after verifying the caller's FLUIXX Supabase session. It derives the subject from the verified user ID, never from client-supplied identity data. It only issues normal-assurance assertions; recovery and elevated assurance need a separately designed, verified flow.
 
