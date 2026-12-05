@@ -47,3 +47,18 @@ The in-app notifications table is only a data foundation. Push delivery needs Ex
 - Dependency audit and Android release build checks.
 
 No paid service was enabled. Free quotas are for early development only; media storage, bandwidth, push volume, video processing and realtime usage may cost money as usage grows.
+
+
+## Latest implementation update
+- Home now loads the feed and active Stories, renders image posts, supports likes and comments, and can refresh.
+- Create can publish existing private-library media as public/follower posts or follower Stories that expire after 24 hours.
+- Creator Studio shows post, like and comment totals and saves category/website settings.
+- Media remains in private Storage. Storage policies allow access only through readable posts/Stories or membership in the conversation that owns an attachment. Publishing requires a media record owned by the posting user.
+- Chat now supports voice recording with preview/discard/send and image/video attachment selection. Voice playback is included; video playback is still a placeholder.
+- Push-token registration is opt-in and needs an Expo EAS project ID and Android development build. The authenticated `send-chat-push` Edge Function is deployed; it verifies message ownership, sends generic notifications without message text, and the app routes notification taps to the conversation.
+- Push delivery is not verified until Expo project credentials and two physical Android accounts/devices are configured.
+
+## Release blockers
+- E2EE is not implemented; FLUIXX must not claim end-to-end encryption until a maintained protocol is independently reviewed and multi-device/key recovery/attachment encryption are implemented and audited.
+- Real two-account Android testing, push credentials, full-screen Story playback, video playback, pagination, close-friends lists, invalid push-token cleanup, moderation review, account deletion/export, abuse controls, dependency audit and release build checks remain outstanding.
+- Free quotas are for early development, not guaranteed at scale.
