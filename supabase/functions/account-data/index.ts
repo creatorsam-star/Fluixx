@@ -40,7 +40,7 @@ Deno.serve(async (req: Request) => {
   if (action === "export") {
     const { data: profile, error: profileError } = await admin.from("profiles").select("*").eq("id", user.id).maybeSingle();
     if (profileError) return json({ error: "Could not export profile data." }, 500);
-    const [media, posts, stories, follows, blocks, likes, comments, reports, memberships, notifications, creator, push] = await Promise.all([
+    const [media, posts, stories, follows, blocks, likes, comments, reports, memberships, notifications, creator, push, saved, feedEvents, storyViews, closeFriends, receipts, streaks, calls, liveRooms, liveMemberships, entitlements, creatorMetrics] = await Promise.all([
       fetchAllRows(admin.from("user_media").select("*").eq("user_id", user.id).order("created_at", { ascending: true }).order("id", { ascending: true })),
       fetchAllRows(admin.from("posts").select("*").eq("author_id", user.id).order("created_at", { ascending: true }).order("id", { ascending: true })),
       fetchAllRows(admin.from("stories").select("*").eq("author_id", user.id).order("created_at", { ascending: true }).order("id", { ascending: true })),
@@ -53,8 +53,19 @@ Deno.serve(async (req: Request) => {
       fetchAllRows(admin.from("notifications").select("*").eq("recipient_id", user.id).order("created_at", { ascending: true }).order("id", { ascending: true })),
       admin.from("creator_settings").select("*").eq("user_id", user.id).maybeSingle(),
       fetchAllRows(admin.from("device_push_tokens").select("platform,device_label,enabled,created_at").eq("user_id", user.id).order("created_at", { ascending: true }).order("id", { ascending: true })),
+      fetchAllRows(admin.from("saved_posts").select("*").eq("user_id", user.id).order("created_at", { ascending: true }).order("post_id", { ascending: true })),
+      fetchAllRows(admin.from("feed_events").select("*").eq("user_id", user.id).order("created_at", { ascending: true }).order("id", { ascending: true })),
+      fetchAllRows(admin.from("story_views").select("*").eq("viewer_id", user.id).order("viewed_at", { ascending: true }).order("story_id", { ascending: true })),
+      fetchAllRows(admin.from("user_close_friends").select("*").or("owner_id.eq." + user.id + ",friend_id.eq." + user.id).order("created_at", { ascending: true }).order("owner_id", { ascending: true }).order("friend_id", { ascending: true })),
+      fetchAllRows(admin.from("message_receipts").select("*").eq("recipient_id", user.id).order("read_at", { ascending: true }).order("message_id", { ascending: true })),
+      fetchAllRows(admin.from("chat_streaks").select("*").or("participant_one.eq." + user.id + ",participant_two.eq." + user.id).order("activity_date", { ascending: true }).order("conversation_id", { ascending: true })),
+      fetchAllRows(admin.from("call_sessions").select("id,conversation_id,caller_id,callee_id,call_type,status,created_at,accepted_at,ended_at").or("caller_id.eq." + user.id + ",callee_id.eq." + user.id).order("created_at", { ascending: true }).order("id", { ascending: true })),
+      fetchAllRows(admin.from("live_rooms").select("*").eq("host_id", user.id).order("created_at", { ascending: true }).order("id", { ascending: true })),
+      fetchAllRows(admin.from("live_room_members").select("*").eq("user_id", user.id).order("joined_at", { ascending: true }).order("room_id", { ascending: true })),
+      fetchAllRows(admin.from("premium_entitlements").select("*").eq("user_id", user.id).order("created_at", { ascending: true }).order("tier", { ascending: true })),
+      fetchAllRows(admin.from("creator_daily_metrics").select("*").eq("author_id", user.id).order("metric_date", { ascending: true })),
     ]);
-    const results = [media,posts,stories,follows,blocks,likes,comments,reports,memberships,notifications,creator,push];
+    const results = [media,posts,stories,follows,blocks,likes,comments,reports,memberships,notifications,creator,push,saved,feedEvents,storyViews,closeFriends,receipts,streaks,calls,liveRooms,liveMemberships,entitlements,creatorMetrics];
     if (results.some(r => r.error)) return json({ error: "Some account data could not be exported. Please retry or contact support." }, 500);
     const conversationIds = (memberships.data ?? []).map(row => row.conversation_id);
     const [conversations, messages] = conversationIds.length ? await Promise.all([
@@ -81,6 +92,17 @@ Deno.serve(async (req: Request) => {
       notifications: notifications.data,
       creator_settings: creator.data,
       push_devices: push.data,
+      saved_posts: saved.data,
+      feed_activity: feedEvents.data,
+      stories_viewed: storyViews.data,
+      close_friends_relationships: closeFriends.data,
+      message_read_receipts: receipts.data,
+      chat_streaks: streaks.data,
+      calls: calls.data,
+      live_rooms_hosted: liveRooms.data,
+      live_room_memberships: liveMemberships.data,
+      premium_entitlements: entitlements.data,
+      creator_daily_metrics: creatorMetrics.data,
       note: "This export contains account records and media metadata. It does not bundle original media file bytes."
     });
   }
