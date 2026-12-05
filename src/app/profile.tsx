@@ -3,7 +3,7 @@ import { router, useFocusEffect } from "expo-router";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { supabase } from "../lib/supabase";
 import { getMyProfile, saveMyProfile } from "../lib/profile";
-import { getMyFollowCounts } from "../lib/social";
+import { getMyFollowCounts, listMyBlockedUsers, unblockUser } from "../lib/social";
 
 export default function ProfileScreen() {
   const [loading, setLoading] = useState(true);
@@ -16,6 +16,7 @@ export default function ProfileScreen() {
   const [hasProfile, setHasProfile] = useState(false);
   const [isPrivate, setIsPrivate] = useState(false);
   const [followCounts, setFollowCounts] = useState({ followers: 0, following: 0 });
+  const [blockedUsers, setBlockedUsers] = useState<Array<{id:string; username:string}>>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -30,6 +31,12 @@ export default function ProfileScreen() {
       setUserId(user.id);
       setEmail(user.email ?? "");
       setFollowCounts(await getMyFollowCounts());
+      const blockedIds = await listMyBlockedUsers();
+      if (blockedIds.length) {
+        const { data: blockedRows, error: blockedError } = await supabase.from("profiles").select("id, username").in("id", blockedIds);
+        if (blockedError) throw blockedError;
+        setBlockedUsers((blockedRows ?? []) as Array<{id:string; username:string}>);
+      } else setBlockedUsers([]);
       const profile = await getMyProfile(user.id);
       if (profile) {
         setHasProfile(true);
@@ -65,6 +72,15 @@ export default function ProfileScreen() {
     }
   }
 
+  async function unblock(id: string) {
+    try {
+      await unblockUser(id);
+      setBlockedUsers(old => old.filter(user => user.id !== id));
+    } catch (error) {
+      Alert.alert("Could not unblock account", error instanceof Error ? error.message : "Please try again.");
+    }
+  }
+
   async function signOut() {
     const { error } = await supabase.auth.signOut();
     if (error) Alert.alert("Sign out failed", error.message);
@@ -96,6 +112,7 @@ export default function ProfileScreen() {
       <TextInput value={displayName} onChangeText={setDisplayName} placeholder="Display name" placeholderTextColor="#778098" style={s.input} maxLength={40} />
       <TextInput value={bio} onChangeText={setBio} placeholder="Bio (optional, up to 160 characters)" placeholderTextColor="#778098" style={[s.input,s.bio]} multiline maxLength={160} />
       <View style={s.privacyRow}><View style={{flex:1}}><Text style={s.privacyTitle}>Private account</Text><Text style={s.privacyCopy}>New followers must be approved. Your media stays private until sharing permissions are completed.</Text></View><Switch value={isPrivate} onValueChange={setIsPrivate} trackColor={{false:"#303A50",true:"#6D4AFF"}} thumbColor="#FFFFFF" /></View>
+      <View style={s.blockedSection}><Text style={s.privacyTitle}>Blocked accounts</Text>{blockedUsers.length === 0 ? <Text style={s.privacyCopy}>You have not blocked any accounts.</Text> : blockedUsers.map(user => <View key={user.id} style={s.blockedRow}><Text style={s.blockedName}>@{user.username}</Text><Pressable onPress={() => void unblock(user.id)}><Text style={s.unblock}>Unblock</Text></Pressable></View>)}</View>
       <Pressable style={[s.button,saving && s.disabled]} disabled={saving} onPress={save}>
         {saving ? <ActivityIndicator color="#fff" /> : <Text style={s.buttonText}>Save profile</Text>}
       </Pressable>
@@ -127,5 +144,9 @@ const s=StyleSheet.create({
   statNumber:{color:"#FFFFFF",fontSize:18,fontWeight:"900"},
   statLabel:{color:"#929CB2",fontSize:10,marginTop:3},
   privacyTitle:{color:"#FFFFFF",fontSize:13,fontWeight:"800"},
-  privacyCopy:{color:"#929CB2",fontSize:10,lineHeight:15,marginTop:4}
+  privacyCopy:{color:"#929CB2",fontSize:10,lineHeight:15,marginTop:4},
+  blockedSection:{width:"100%",backgroundColor:"#111827",borderColor:"#303A50",borderWidth:1,borderRadius:13,padding:14,marginTop:4},
+  blockedRow:{flexDirection:"row",justifyContent:"space-between",alignItems:"center",paddingTop:12},
+  blockedName:{color:"#E5E7EB",fontSize:12},
+  unblock:{color:"#C4B5FD",fontSize:11,fontWeight:"800"}
 });
