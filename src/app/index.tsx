@@ -45,6 +45,7 @@ function VideoClip({ url, style, postId }: { url: string; style: any; postId?: s
 
 export default function HomeScreen() {
   const [posts, setPosts] = useState<FeedPost[]>([]);
+  const [feedMode, setFeedMode] = useState<"for_you" | "following">("for_you");
   const [savedPostIds, setSavedPostIds] = useState<string[]>([]);
   const [stories, setStories] = useState<StoryItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -58,14 +59,14 @@ export default function HomeScreen() {
   const refresh = useCallback(async (pull = false) => {
     pull ? setRefreshing(true) : setLoading(true);
     try {
-      const [feedRows, storyRows, savedIds] = await Promise.all([loadFeed(), loadStories(), listSavedPostIds()]);
+      const [feedRows, storyRows, savedIds] = await Promise.all([loadFeed(30, feedMode), loadStories(), listSavedPostIds()]);
       setPosts(feedRows);
       setStories(storyRows);
       setSavedPostIds(savedIds);
     } catch (error) {
       Alert.alert("Feed unavailable", error instanceof Error ? error.message : "Sign in and try again.");
     } finally { setLoading(false); setRefreshing(false); }
-  }, []);
+  }, [feedMode]);
 
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 
@@ -142,7 +143,11 @@ export default function HomeScreen() {
         </Pressable>)}
         {stories.length === 0 && <Text style={s.hint}>No active stories yet. Share one from Create.</Text>}
       </ScrollView>
-      <View style={s.sectionHead}><Text style={s.heading}>For you</Text><Pressable onPress={() => void refresh(true)}><Text style={s.refresh}>Refresh</Text></Pressable></View>
+      <View style={s.feedTabs}>
+        <Pressable onPress={() => setFeedMode("for_you")} style={[s.feedTab, feedMode === "for_you" && s.feedTabActive]}><Text style={[s.feedTabText, feedMode === "for_you" && s.feedTabTextActive]}>For You</Text></Pressable>
+        <Pressable onPress={() => setFeedMode("following")} style={[s.feedTab, feedMode === "following" && s.feedTabActive]}><Text style={[s.feedTabText, feedMode === "following" && s.feedTabTextActive]}>Following</Text></Pressable>
+        <Pressable onPress={() => void refresh(true)} style={s.feedRefresh}><Text style={s.refresh}>Refresh</Text></Pressable>
+      </View>
       {loading ? <ActivityIndicator color="#A78BFA" style={{marginTop:30}}/> : posts.length === 0 ? <View style={s.empty}><Text style={s.emptyTitle}>Your feed is getting ready</Text><Text style={s.hint}>Follow people and publish your first post from Create.</Text></View> :
         posts.map(post => <View key={post.id} style={s.card}>
           <View style={s.postHeader}><View style={s.avatar}><Text style={s.avatarText}>{(post.author?.username ?? "F")[0].toUpperCase()}</Text></View><View style={{flex:1}}><Text style={s.username}>{post.author?.display_name ?? "FLUIXX creator"}</Text><Text style={s.hint}>@{post.author?.username ?? "member"} · {new Date(post.created_at).toLocaleDateString()}</Text></View><Text style={s.visibility}>{post.visibility === "public" ? "PUBLIC" : "FOLLOWERS"}</Text></View>
