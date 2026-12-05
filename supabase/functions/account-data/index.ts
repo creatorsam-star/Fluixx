@@ -75,12 +75,18 @@ Deno.serve(async (req: Request) => {
     if (body?.confirm !== "DELETE_MY_FLUIXX_ACCOUNT") return json({ error: "Explicit deletion confirmation is required." }, 400);
     // All user uploads and chat attachments are stored directly under the user's UUID folder.
     const bucket = admin.storage.from("user-media");
-    const listed = await bucket.list(user.id, { limit: 1000, offset: 0 });
-    if (listed.error) return json({ error: "Could not prepare your stored media for deletion. No account deletion was performed." }, 500);
-    const paths = (listed.data ?? []).filter(item => item.name && item.id).map(item => `${user.id}/${item.name}`);
-    if (paths.length) {
-      const removed = await bucket.remove(paths);
-      if (removed.error) return json({ error: "Could not remove all of your stored media. No account deletion was performed." }, 500);
+    let offset = 0;
+    while (true) {
+      const listed = await bucket.list(user.id, { limit: 500, offset });
+      if (listed.error) return json({ error: "Could not prepare your stored media for deletion. No account deletion was performed." }, 500);
+      const entries = listed.data ?? [];
+      const paths = entries.filter(item => item.name && item.id).map(item => `${user.id}/${item.name}`);
+      for (let start = 0; start < paths.length; start += 100) {
+        const removed = await bucket.remove(paths.slice(start, start + 100));
+        if (removed.error) return json({ error: "Could not remove all of your stored media. No account deletion was performed." }, 500);
+      }
+      if (entries.length < 500) break;
+      offset += entries.length;
     }
     const { error: deleteError } = await admin.auth.admin.deleteUser(user.id, false);
     if (deleteError) return json({ error: "Your media was removed, but account deletion did not complete. Contact FLUIXX support before retrying." }, 500);
