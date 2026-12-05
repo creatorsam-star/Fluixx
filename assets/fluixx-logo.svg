@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#090018"/><stop offset="1" stop-color="#03030D"/></linearGradient>
+    <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F5A4FF"/><stop offset=".45" stop-color="#C026FF"/><stop offset="1" stop-color="#5517FF"/></linearGradient>
+    <linearGradient id="ribbon" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFF0FF"/><stop offset=".35" stop-color="#E879FF"/><stop offset=".72" stop-color="#9D24FF"/><stop offset="1" stop-color="#5215E8"/></linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="22" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="1024" height="1024" rx="230" fill="url(#bg)"/>
+  <rect x="52" y="52" width="920" height="920" rx="205" fill="none" stroke="#8B20FF" stroke-width="13" filter="url(#glow)"/>
+  <path d="M344 275 Q344 235 390 260 L716 450 Q765 479 716 510 L390 700 Q344 726 344 680 Z" fill="url(#violet)" filter="url(#glow)"/>
+  <path d="M276 710 C440 804 690 660 790 500 C850 405 760 330 674 355 C800 285 927 372 862 510 C770 705 500 865 300 790 C200 752 178 685 232 620 C215 672 232 691 276 710Z" fill="url(#ribbon)" filter="url(#glow)"/>
+  <path d="M294 714 C450 786 680 645 790 500" fill="none" stroke="#FFF1FF" stroke-width="10" stroke-linecap="round" opacity=".85"/>
+  <path d="M710 210 l16 45 45 16 -45 16 -16 45 -16 -45 -45 -16 45 -16Z" fill="#B64BFF"/>
+  <path d="M205 470 l12 34 34 12 -34 12 -12 34 -12 -34 -34 -12 34 -12Z" fill="#A32EFF"/>
+</svg>
