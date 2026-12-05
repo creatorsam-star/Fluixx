@@ -156,7 +156,8 @@ export default function ChatScreen() {
               {item.message_type === "text" ? <Text style={s.body}>{item.body}</Text>
                 : item.message_type === "voice" && item.media_url ? <VoiceBubble url={item.media_url}/>
                 : item.message_type === "image" && item.media_url ? <Image source={{uri:item.media_url}} style={s.attachmentImage}/>
-                : <Text style={s.body}>{item.message_type === "video" ? "Video attachment" : "Attachment unavailable"}</Text>}
+                : item.message_type === "video" && item.media_url ? <ChatVideo url={item.media_url}/>
+                : <Text style={s.body}>Attachment unavailable</Text>}
               <Text style={s.time}>{new Date(item.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}{mine && item.readByRecipient ? " · Seen" : ""}</Text>
             </View>;
           }}
