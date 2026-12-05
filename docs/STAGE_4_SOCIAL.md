@@ -1,0 +1,21 @@
+# Stage 4 — Social graph foundation
+
+## Implemented
+- `public.user_follows` stores follower/following relationships and pending private-account requests.
+- Row-level security limits relationship visibility to the two accounts involved.
+- Database functions derive the acting user from the authenticated session; callers cannot nominate another follower identity.
+- Public accounts are followed immediately; private accounts create pending requests.
+- Only the account receiving a pending request can accept or decline it.
+- Users can unfollow through a separate authenticated database function.
+- Discover screen supports username search and follow actions.
+- Inbox displays pending follow requests and supports accept/decline.
+
+## Security note
+The write RPCs are SECURITY DEFINER because direct table writes are revoked and RLS only permits relationship reads. Each function uses a fixed empty search_path, schema-qualified tables, and derives the caller with auth.uid(). The Supabase linter flags authenticated access to SECURITY DEFINER RPCs as a warning; these functions are intentionally exposed to authenticated users for the specific operations above. Continue reviewing these functions whenever changing their SQL.
+
+## Remaining
+- Profile privacy toggle and end-to-end private content authorization.
+- Block, mute and report controls.
+- Follower/following lists and counts.
+- Real multi-account tests for follow, private request, accept, decline, unfollow and cross-account denial.
+- Direct/group messaging is not implemented yet.
