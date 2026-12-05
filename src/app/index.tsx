@@ -134,7 +134,7 @@ export default function HomeScreen() {
   return (
     <>
     <ScrollView style={s.screen} contentContainerStyle={s.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh(true)} tintColor="#A78BFA" />}>
-      <View style={s.top}><View><Text style={s.wordmark}>FLUIXX</Text><Text style={s.tagline}>Connect. Create. Share. Experience.</Text></View><Text style={s.live}>● LIVE FEED</Text></View>
+      <View style={s.top}><View><Text style={s.wordmark}>FLUIXX</Text><Text style={s.tagline}>Connect. Create. Share. Experience.</Text></View><Pressable onPress={() => router.push("/go-live")} style={s.liveButton}><Text style={s.live}>● GO LIVE</Text></Pressable></View>
       <View style={s.sectionHead}><Text style={s.heading}>Stories</Text><Text style={s.hint}>24-hour moments</Text></View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.storyRow}>
         {stories.map(story => <Pressable key={story.id} style={s.story} onPress={() => void viewStory(story)}>
@@ -172,6 +172,7 @@ export default function HomeScreen() {
 }
 
 const s=StyleSheet.create({
+ liveButton:{backgroundColor:"#3A1830",paddingHorizontal:12,paddingVertical:8,borderRadius:10},
  screen:{flex:1,backgroundColor:"#080B14"},content:{padding:18,paddingTop:26,paddingBottom:40},
  top:{flexDirection:"row",justifyContent:"space-between",alignItems:"center",marginBottom:28},
  wordmark:{color:"white",fontSize:27,fontWeight:"900",letterSpacing:3},tagline:{color:"#9099B0",fontSize:11,marginTop:4},
