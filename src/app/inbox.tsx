@@ -47,14 +47,24 @@ export default function InboxScreen() {
 
   async function answerCall(call: any) {
     try {
-      const {error}=await supabase.from("call_sessions").update({status:"accepted",accepted_at:new Date().toISOString()}).eq("id",call.id).eq("status","ringing");
+      const {data: claimed,error}=await supabase.from("call_sessions")
+        .update({status:"accepted",accepted_at:new Date().toISOString()})
+        .eq("id",call.id).eq("status","ringing").select("id").maybeSingle();
       if(error) throw error;
+      if(!claimed) throw new Error("This call was already answered or is no longer available.");
       router.push({pathname:"/livekit/[type]/[id]",params:{type:"call",id:call.id,media:call.call_type}});
       void load();
     } catch(e) { Alert.alert("Could not answer",e instanceof Error?e.message:"Please try again."); }
   }
   async function declineCall(call: any) {
-    try { const {error}=await supabase.from("call_sessions").update({status:"declined",ended_at:new Date().toISOString()}).eq("id",call.id).eq("status","ringing"); if(error)throw error; void load(); }
+    try {
+      const {data: claimed,error}=await supabase.from("call_sessions")
+        .update({status:"declined",ended_at:new Date().toISOString()})
+        .eq("id",call.id).eq("status","ringing").select("id").maybeSingle();
+      if(error)throw error;
+      if(!claimed) throw new Error("This call was already handled or is no longer available.");
+      void load();
+    }
     catch(e){Alert.alert("Could not decline",e instanceof Error?e.message:"Please try again.");}
   }
 
