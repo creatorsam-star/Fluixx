@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, Alert, Image, Modal, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { addPostComment, listPostComments, loadFeed, loadStories, recordStoryView, recordFeedEvent, togglePostLike, type FeedPost, type StoryItem } from "../lib/content";
+import { addPostComment, listPostComments, loadFeed, loadStories, recordStoryView, recordFeedEvent, togglePostLike, toggleSavedPost, listSavedPostIds, type FeedPost, type StoryItem } from "../lib/content";
 
 function VideoClip({ url, style }: { url: string; style: any }) {
   const player = useVideoPlayer(url, instance => { instance.loop = false; });
@@ -11,6 +11,7 @@ function VideoClip({ url, style }: { url: string; style: any }) {
 
 export default function HomeScreen() {
   const [posts, setPosts] = useState<FeedPost[]>([]);
+  const [savedPostIds, setSavedPostIds] = useState<string[]>([]);
   const [stories, setStories] = useState<StoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -23,9 +24,10 @@ export default function HomeScreen() {
   const refresh = useCallback(async (pull = false) => {
     pull ? setRefreshing(true) : setLoading(true);
     try {
-      const [feedRows, storyRows] = await Promise.all([loadFeed(), loadStories()]);
+      const [feedRows, storyRows, savedIds] = await Promise.all([loadFeed(), loadStories(), listSavedPostIds()]);
       setPosts(feedRows);
       setStories(storyRows);
+      setSavedPostIds(savedIds);
     } catch (error) {
       Alert.alert("Feed unavailable", error instanceof Error ? error.message : "Sign in and try again.");
     } finally { setLoading(false); setRefreshing(false); }
@@ -47,6 +49,16 @@ export default function HomeScreen() {
       if (result.action === Share.sharedAction) void recordFeedEvent(post.id, "share").catch(() => undefined);
     } catch (error) {
       Alert.alert("Share unavailable", error instanceof Error ? error.message : "Please try again.");
+    }
+  }
+
+  async function toggleSave(post: FeedPost) {
+    const wasSaved = savedPostIds.includes(post.id);
+    try {
+      await toggleSavedPost(post.id, wasSaved);
+      setSavedPostIds(ids => wasSaved ? ids.filter(id => id !== post.id) : [...ids, post.id]);
+    } catch (error) {
+      Alert.alert("Save failed", error instanceof Error ? error.message : "Please try again.");
     }
   }
 
@@ -102,7 +114,7 @@ export default function HomeScreen() {
           <View style={s.postHeader}><View style={s.avatar}><Text style={s.avatarText}>{(post.author?.username ?? "F")[0].toUpperCase()}</Text></View><View style={{flex:1}}><Text style={s.username}>{post.author?.display_name ?? "FLUIXX creator"}</Text><Text style={s.hint}>@{post.author?.username ?? "member"} · {new Date(post.created_at).toLocaleDateString()}</Text></View><Text style={s.visibility}>{post.visibility === "public" ? "PUBLIC" : "FOLLOWERS"}</Text></View>
           {post.mediaUrl ? post.media_type === "image" ? <Image source={{uri:post.mediaUrl}} style={s.postImage} resizeMode="cover"/> : <VideoClip url={post.mediaUrl} style={s.postImage}/> : <View style={s.videoBox}><Text style={s.hint}>Media unavailable</Text></View>}
           {!!post.caption && <Text style={s.caption}>{post.caption}</Text>}
-          <View style={s.actions}><Pressable onPress={() => void like(post)}><Text style={[s.action,post.likedByMe&&s.liked]}>{post.likedByMe?"♥":"♡"} {post.likeCount}</Text></Pressable><Pressable onPress={() => void openComments(post)}><Text style={s.action}>Comment {post.commentCount}</Text></Pressable><Pressable onPress={() => void sharePost(post)}><Text style={s.action}>Share</Text></Pressable><Pressable onPress={() => router.push({ pathname: "/create", params: { remixOf: post.id } })}><Text style={s.action}>Remix</Text></Pressable><Pressable onPress={() => void notInterested(post)}><Text style={s.action}>Not interested</Text></Pressable></View>
+          <View style={s.actions}><Pressable onPress={() => void like(post)}><Text style={[s.action,post.likedByMe&&s.liked]}>{post.likedByMe?"♥":"♡"} {post.likeCount}</Text></Pressable><Pressable onPress={() => void openComments(post)}><Text style={s.action}>Comment {post.commentCount}</Text></Pressable><Pressable onPress={() => void sharePost(post)}><Text style={s.action}>Share</Text></Pressable><Pressable onPress={() => void toggleSave(post)}><Text style={[s.action, savedPostIds.includes(post.id) && s.liked]}>{savedPostIds.includes(post.id) ? "Saved ✓" : "Save"}</Text></Pressable><Pressable onPress={() => router.push({ pathname: "/create", params: { remixOf: post.id } })}><Text style={s.action}>Remix</Text></Pressable><Pressable onPress={() => void notInterested(post)}><Text style={s.action}>Not interested</Text></Pressable></View>
           {commentPost === post.id && <View style={s.comments}><Text style={s.commentsTitle}>Comments</Text>{comments.map(item=><Text key={item.id} style={s.comment}><Text style={s.commentUser}>@{item.author?.username ?? "member"} </Text>{item.body}</Text>)}<View style={s.commentComposer}><TextInput value={commentDraft} onChangeText={setCommentDraft} placeholder="Add a comment..." placeholderTextColor="#778098" style={s.commentInput}/><Pressable onPress={() => void sendComment()}><Text style={s.refresh}>{busy?"...":"Send"}</Text></Pressable></View></View>}
         </View>)
       }
