@@ -129,3 +129,18 @@ export async function listConnections(kind: "followers" | "following"): Promise<
     display_name: row.profiles?.display_name ?? "FLUIXX user",
   }));
 }
+
+export type UserReportReason = "spam" | "harassment" | "impersonation" | "inappropriate_content" | "other";
+
+export async function reportUser(targetUserId: string, reason: UserReportReason): Promise<void> {
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  if (!user) throw new Error("Sign in to report an account.");
+  if (user.id === targetUserId) throw new Error("You cannot report your own account.");
+  const { error } = await supabase.from("user_reports").insert({
+    reporter_id: user.id,
+    reported_user_id: targetUserId,
+    reason,
+  });
+  if (error) throw error;
+}
