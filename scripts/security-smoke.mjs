@@ -1,7 +1,8 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = new URL("../src/", import.meta.url);
+const root = fileURLToPath(new URL("../src/", import.meta.url));
 const forbidden = [
   { label: "Supabase service-role/secret key", pattern: /(?:service_role|sb_secret_[A-Za-z0-9_-]{12,})/i },
   { label: "LiveKit API secret literal", pattern: /LIVEKIT_API_SECRET\s*[:=]\s*["'][^"']{8,}["']/i },
@@ -19,7 +20,7 @@ async function walk(directory) {
   return files;
 }
 
-const files = await walk(new URL(".", root));
+const files = await walk(root);
 const findings = [];
 for (const file of files) {
   const source = await readFile(file, "utf8");
