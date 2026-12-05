@@ -40,6 +40,8 @@ Deno.serve(async(req:Request)=>{
 
  const payloads=valid.map((t:any)=>({to:t.expo_push_token,sound:"default",title:call.call_type==="video"?"Incoming FLUIXX video call":"Incoming FLUIXX voice call",body:"Tap to open your inbox and answer.",data:{call_id:call.id,conversation_id:call.conversation_id,call_type:call.call_type},priority:"high",channelId:"default"}));
  const results=[];
+ let deliveredAny = false;
+ const ticketErrors: string[] = [];
  for(let i=0;i<payloads.length;i+=100){
   let response:Response;
   try {
@@ -60,13 +62,15 @@ Deno.serve(async(req:Request)=>{
    return reply({error:"Push delivery result is uncertain; duplicate retry suppressed"},502);
   }
   results.push(providerBody);
-  const ticketErrors = providerBody.data.filter((ticket:any) => ticket?.status === "error");
-  const ticketSuccesses = providerBody.data.filter((ticket:any) => ticket?.status === "ok");
-  if (ticketErrors.length && !ticketSuccesses.length && i + 100 >= payloads.length) {
-   await admin.schema("private").from("call_push_delivery_claims")
-    .delete().eq("call_id",call.id).eq("recipient_id",call.callee_id);
-   return reply({error:"Expo rejected every device notification",details:ticketErrors.map((ticket:any)=>ticket.message??"Push ticket error")},502);
+  for (const ticket of providerBody.data) {
+   if (ticket?.status === "ok") deliveredAny = true;
+   else if (ticket?.status === "error") ticketErrors.push(ticket.message ?? "Push ticket error");
   }
+ }
+ if (ticketErrors.length && !deliveredAny) {
+  await admin.schema("private").from("call_push_delivery_claims")
+   .delete().eq("call_id",call.id).eq("recipient_id",call.callee_id);
+  return reply({error:"Expo rejected every device notification",details:ticketErrors},502);
  }
  return reply({sent:valid.length,results});
 });
