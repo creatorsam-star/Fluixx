@@ -52,6 +52,8 @@ export default function RootLayout() {
         <Tabs.Screen name="account-privacy" options={{ href: null }} />
         <Tabs.Screen name="premium" options={{ href: null }} />
         <Tabs.Screen name="remix/[id]" options={{ href: null }} />
+        <Tabs.Screen name="go-live" options={{ href: null }} />
+        <Tabs.Screen name="livekit/[type]/[id]" options={{ href: null }} />
       </Tabs>
     </>
   );
