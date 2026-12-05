@@ -1,36 +1,121 @@
-import { router } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { supabase } from "../lib/supabase";
+import { getMyProfile, saveMyProfile } from "../lib/profile";
 
 export default function ProfileScreen() {
-  return (
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [bio, setBio] = useState("");
+  const [isPrivate, setIsPrivate] = useState(false);
+  const [hasProfile, setHasProfile] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (error) throw error;
+      if (!user) {
+        setUserId(null);
+        setHasProfile(false);
+        return;
+      }
+      setUserId(user.id);
+      setEmail(user.email ?? "");
+      const profile = await getMyProfile(user.id);
+      if (profile) {
+        setHasProfile(true);
+        setUsername(profile.username);
+        setDisplayName(profile.display_name);
+        setBio(profile.bio);
+        setIsPrivate(profile.is_private);
+      } else {
+        setHasProfile(false);
+        setDisplayName(String(user.user_metadata?.display_name ?? ""));
+      }
+    } catch (error) {
+      Alert.alert("Profile unavailable", error instanceof Error ? error.message : "Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  async function save() {
+    if (!userId) return;
+    setSaving(true);
+    try {
+      await saveMyProfile({ id: userId, username, display_name: displayName, bio, is_private: isPrivate });
+      setHasProfile(true);
+      Alert.alert("Profile saved", "Your FLUIXX profile has been updated.");
+    } catch (error) {
+      Alert.alert("Could not save profile", error instanceof Error ? error.message : "Please check your details.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function signOut() {
+    const { error } = await supabase.auth.signOut();
+    if (error) Alert.alert("Sign out failed", error.message);
+    else {
+      setUserId(null);
+      setHasProfile(false);
+      router.replace("/");
+    }
+  }
+
+  if (loading) return <View style={s.center}><ActivityIndicator color="#A78BFA" /><Text style={s.note}>Loading your account…</Text></View>;
+
+  if (!userId) return (
     <View style={s.screen}>
       <View style={s.avatar}><Text style={s.initial}>F</Text></View>
       <Text style={s.title}>Your FLUIXX profile</Text>
-      <Text style={s.handle}>Your username starts here</Text>
-      <Text style={s.copy}>Create an account to reserve your username, build your profile, and connect with people.</Text>
-      <Pressable style={s.button} onPress={() => router.push("/auth")}>
-        <Text style={s.buttonText}>Sign in or create account</Text>
+      <Text style={s.copy}>Sign in or create an account to reserve your username and connect with people.</Text>
+      <Pressable style={s.button} onPress={() => router.push("/auth")}><Text style={s.buttonText}>Sign in or create account</Text></Pressable>
+    </View>
+  );
+
+  return (
+    <View style={s.screen}>
+      <View style={s.avatar}><Text style={s.initial}>{(displayName || username || "F").slice(0,1).toUpperCase()}</Text></View>
+      <Text style={s.title}>{hasProfile ? "Edit your profile" : "Finish your profile"}</Text>
+      <Text style={s.email}>{email}</Text>
+      <TextInput value={username} onChangeText={setUsername} placeholder="Username (3–20 characters)" placeholderTextColor="#778098" autoCapitalize="none" style={s.input} maxLength={20} />
+      <TextInput value={displayName} onChangeText={setDisplayName} placeholder="Display name" placeholderTextColor="#778098" style={s.input} maxLength={40} />
+      <TextInput value={bio} onChangeText={setBio} placeholder="Bio (optional, up to 160 characters)" placeholderTextColor="#778098" style={[s.input,s.bio]} multiline maxLength={160} />
+      <View style={s.privacy}><Text style={s.privacyText}>Private account</Text><Switch value={isPrivate} onValueChange={setIsPrivate} trackColor={{true:"#6D4AFF"}} /></View>
+      <Pressable style={[s.button,saving && s.disabled]} disabled={saving} onPress={save}>
+        {saving ? <ActivityIndicator color="#fff" /> : <Text style={s.buttonText}>Save profile</Text>}
       </Pressable>
-      <View style={s.stats}>
-        <View><Text style={s.number}>0</Text><Text style={s.label}>Following</Text></View>
-        <View><Text style={s.number}>0</Text><Text style={s.label}>Followers</Text></View>
-        <View><Text style={s.number}>0</Text><Text style={s.label}>Likes</Text></View>
-      </View>
-      <Text style={s.note}>Accounts are not live until a dedicated FLUIXX backend is connected.</Text>
+      <Pressable style={s.signout} onPress={signOut}><Text style={s.signoutText}>Sign out</Text></Pressable>
+      <Text style={s.note}>Username: 3–20 lowercase letters, numbers or underscores. Private-account follow approvals will be added before private profiles are publicly launched.</Text>
     </View>
   );
 }
+
 const s=StyleSheet.create({
-  screen:{flex:1,backgroundColor:"#080B14",alignItems:"center",padding:24,paddingTop:55},
-  avatar:{width:92,height:92,borderRadius:46,backgroundColor:"#6D4AFF",alignItems:"center",justifyContent:"center"},
-  initial:{color:"white",fontSize:38,fontWeight:"900"},
-  title:{color:"white",fontSize:23,fontWeight:"900",marginTop:17},
-  handle:{color:"#B9A8FF",fontSize:13,marginTop:5},
+  center:{flex:1,backgroundColor:"#080B14",alignItems:"center",justifyContent:"center",gap:12},
+  screen:{flex:1,backgroundColor:"#080B14",alignItems:"center",padding:22,paddingTop:36},
+  avatar:{width:82,height:82,borderRadius:41,backgroundColor:"#6D4AFF",alignItems:"center",justifyContent:"center",marginBottom:12},
+  initial:{color:"white",fontSize:34,fontWeight:"900"},
+  title:{color:"white",fontSize:22,fontWeight:"900",marginTop:8,marginBottom:6},
+  email:{color:"#929CB2",fontSize:12,marginBottom:18},
   copy:{color:"#9099B0",fontSize:13,marginTop:10,textAlign:"center",lineHeight:20},
-  button:{backgroundColor:"#6D4AFF",borderRadius:13,paddingVertical:14,paddingHorizontal:22,marginTop:22},
+  input:{width:"100%",backgroundColor:"#111827",borderColor:"#303A50",borderWidth:1,borderRadius:13,color:"#fff",padding:14,marginBottom:11,fontSize:14},
+  bio:{minHeight:82,textAlignVertical:"top"},
+  privacy:{width:"100%",backgroundColor:"#111827",borderRadius:13,paddingHorizontal:15,paddingVertical:7,marginBottom:14,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},
+  privacyText:{color:"#fff",fontSize:13,fontWeight:"600"},
+  button:{backgroundColor:"#6D4AFF",borderRadius:13,paddingVertical:15,paddingHorizontal:24,marginTop:5,minWidth:190,alignItems:"center"},
   buttonText:{color:"#fff",fontWeight:"800",fontSize:13},
-  stats:{flexDirection:"row",justifyContent:"space-around",width:"100%",marginTop:34,padding:20,backgroundColor:"#111827",borderRadius:18},
-  number:{color:"white",fontSize:19,fontWeight:"900",textAlign:"center"},
-  label:{color:"#9099B0",fontSize:10,marginTop:5},
-  note:{color:"#69748D",fontSize:11,marginTop:25,textAlign:"center",lineHeight:17}
+  disabled:{opacity:.5},
+  signout:{padding:15},
+  signoutText:{color:"#FCA5A5",fontWeight:"700",fontSize:12},
+  note:{color:"#69748D",fontSize:10,marginTop:15,textAlign:"center",lineHeight:16}
 });
