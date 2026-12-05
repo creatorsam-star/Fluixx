@@ -28,11 +28,32 @@ Deno.serve(async(req:Request)=>{
  if(tokenError)return reply({error:"Could not load recipient devices"},500);
  const valid=(tokens??[]).filter((t:any)=>typeof t.expo_push_token==="string"&&t.expo_push_token.startsWith("ExponentPushToken["));
  if(!valid.length)return reply({sent:0,reason:"No registered recipient devices"});
+
+ // One claim per call/recipient prevents duplicate alerts across retries and devices.
+ const {data:claims,error:claimError}=await admin.schema("private")
+  .from("call_push_delivery_claims")
+  .upsert([{call_id:call.id,recipient_id:call.callee_id}],{onConflict:"call_id,recipient_id",ignoreDuplicates:true})
+  .select("recipient_id");
+ if(claimError)return reply({error:"Could not reserve call notification delivery"},500);
+ if(!(claims??[]).some((claim:any)=>claim.recipient_id===call.callee_id))
+  return reply({sent:0,reason:"Already notified for this call"});
+
  const payloads=valid.map((t:any)=>({to:t.expo_push_token,sound:"default",title:call.call_type==="video"?"Incoming FLUIXX video call":"Incoming FLUIXX voice call",body:"Tap to open your inbox and answer.",data:{call_id:call.id,conversation_id:call.conversation_id,call_type:call.call_type},priority:"high",channelId:"default"}));
  const results=[];
  for(let i=0;i<payloads.length;i+=100){
-  const response=await fetch("https://exp.host/--/api/v2/push/send",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(payloads.slice(i,i+100))});
-  if(!response.ok)return reply({error:"Expo push service rejected delivery",status:response.status},502);
+  let response:Response;
+  try {
+   response=await fetch("https://exp.host/--/api/v2/push/send",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(payloads.slice(i,i+100))});
+  } catch {
+   // The provider may have accepted the request before the connection failed.
+   // Keep the claim to avoid sending duplicate incoming-call alerts.
+   return reply({error:"Push delivery result is uncertain; duplicate retry suppressed"},502);
+  }
+  if(!response.ok){
+   await admin.schema("private").from("call_push_delivery_claims")
+    .delete().eq("call_id",call.id).eq("recipient_id",call.callee_id);
+   return reply({error:"Expo push service rejected delivery",status:response.status},502);
+  }
   results.push(await response.json());
  }
  return reply({sent:valid.length,results});
