@@ -161,12 +161,26 @@ export async function sendTextMessage(conversationId: string, body: string): Pro
 
 export async function sendMediaMessage(conversationId: string, uri: string, mimeType: string, messageType: "image" | "video" | "voice") {
   const user = await requireUser();
-  const ext = mimeType.includes("png") ? "png" : mimeType.includes("webp") ? "webp" : mimeType.includes("mp4") ? "mp4" : mimeType.includes("quicktime") ? "mov" : mimeType.includes("webm") ? "webm" : "m4a";
+  const allowedTypes: Record<"image" | "video" | "voice", string[]> = {
+    image: ["image/jpeg", "image/png", "image/webp"],
+    video: ["video/mp4", "video/quicktime"],
+    voice: ["audio/mp4", "audio/webm", "audio/aac"],
+  };
+  if (!allowedTypes[messageType].includes(mimeType)) {
+    throw new Error("This attachment format is not supported.");
+  }
+  const ext = mimeType === "image/png" ? "png"
+    : mimeType === "image/webp" ? "webp"
+    : mimeType === "video/quicktime" ? "mov"
+    : mimeType === "audio/webm" ? "webm"
+    : mimeType === "audio/aac" ? "aac"
+    : mimeType.startsWith("audio/") ? "m4a"
+    : mimeType === "video/mp4" ? "mp4" : "jpg";
   const path = user.id + "/chat-" + Date.now() + "-" + Math.random().toString(36).slice(2) + "." + ext;
   const response = await fetch(uri);
   if (!response.ok) throw new Error("Could not read this attachment.");
   const blob = await response.blob();
-  if (!blob.size || blob.size > 25 * 1024 * 1024) throw new Error("Attachments must be 25 MB or smaller.");
+  if (!blob.size || blob.size > 25 * 1024 * 1024) throw new Error("Attachments must be between 1 byte and 25 MB.");
   const { error: uploadError } = await supabase.storage.from("user-media").upload(path, blob, { contentType: mimeType, upsert: false });
   if (uploadError) throw uploadError;
   const { data, error } = await supabase.from("messages").insert({
