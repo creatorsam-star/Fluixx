@@ -49,7 +49,7 @@ export default function CreateScreen() {
         }
       }
       const result = source === "camera"
-        ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images", "videos"], quality: 0.85, videoMaxDuration: 60 })
+        ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images", "videos"], allowsEditing: true, aspect: [9, 16], quality: 0.85, videoMaxDuration: 60 })
         : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images", "videos"], quality: 0.85, videoMaxDuration: 60 });
       if (result.canceled || !result.assets?.length) return;
       const asset = result.assets[0];
@@ -92,7 +92,7 @@ export default function CreateScreen() {
           <Text style={s.buttonText}>Choose photo / video</Text>
         </Pressable>
         <Pressable style={[s.secondary, busy && s.disabled]} disabled={busy} onPress={() => void chooseMedia("camera")}>
-          <Text style={s.buttonText}>Take photo</Text>
+          <Text style={s.buttonText}>Open camera</Text>
         </Pressable>
       </View>
       {busy && <View style={s.status}><ActivityIndicator color="#C4B5FD" /><Text style={s.copy}>Uploading securely…</Text></View>}
@@ -102,7 +102,7 @@ export default function CreateScreen() {
       </View>
       {!signedIn && <Text style={s.hint}>Sign in from the Profile tab to upload and view your private media.</Text>}
       {loading ? <ActivityIndicator color="#A78BFA" style={{ marginTop: 25 }} /> :
-        items.length === 0 ? <View style={s.empty}><Text style={s.emptyTitle}>Your library is empty</Text><Text style={s.hint}>Your uploaded photos and videos will appear here.</Text></View> :
+        items.length === 0 ? <View style={s.empty}><Text style={s.emptyTitle}>Your library is empty</Text><Text style={s.hint}>Your uploaded photos and videos will appear here. Photos can be cropped before upload; video trimming and multi-clip editing are not available yet.</Text></View> :
         items.map(item => (
           <View key={item.id} style={s.mediaCard}>
             {item.media_type === "image" && item.signedUrl
