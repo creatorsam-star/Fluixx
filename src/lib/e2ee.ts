@@ -3,8 +3,6 @@ import * as SQLite from "expo-sqlite";
 import * as SecureStore from "expo-secure-store";
 import {
   createHostedSignalProtocolClient,
-  hostedSignalProtocolRelayDeviceOwnedIdentity,
-  hostedSignalProtocolRelaySandboxIdentity,
   type DefaultSignalProtocolClient,
 } from "@open-e2ee/signal-protocol-sdk";
 import { expoStore } from "@open-e2ee/signal-protocol-sdk/local/store/expo";
@@ -12,7 +10,6 @@ import { supabase } from "./supabase";
 import type { ChatMessage } from "./messaging";
 
 const relayUrl = process.env.EXPO_PUBLIC_OPEN_E2EE_SIGNAL_RELAY_URL?.trim();
-const relayMode = process.env.EXPO_PUBLIC_OPEN_E2EE_SIGNAL_RELAY_MODE === "production" ? "production" : "sandbox";
 const DB_NAME = "fluixx-e2ee-message-history.db";
 const DB_KEY_NAME = "fluixx.e2ee.message-history-key.v1";
 
@@ -123,9 +120,21 @@ export async function startE2EE(onConversationChanged: (conversationId: string) 
   if (!clientPromise) {
     clientPromise = (async () => {
       const storage = await expoStore();
-      const getIdentityAssertion = relayMode === "sandbox"
-        ? hostedSignalProtocolRelaySandboxIdentity(storage)
-        : hostedSignalProtocolRelayDeviceOwnedIdentity(storage);
+      const getIdentityAssertion = async (request: Parameters<NonNullable<Parameters<typeof createHostedSignalProtocolClient>[0]["hosted"]>["getIdentityAssertion"]>[0]) => {
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !session?.access_token) throw new Error("Sign in to FLUIXX before enabling encrypted messaging.");
+        const response = await fetch(`${supabase.supabaseUrl}/functions/v1/signal-relay-identity`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+          body: JSON.stringify(request),
+          cache: "no-store",
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || typeof result.assertion !== "string") {
+          throw new Error(typeof result.error === "string" ? result.error : "FLUIXX could not authenticate this encrypted device.");
+        }
+        return result.assertion as string;
+      };
       const client = await createHostedSignalProtocolClient({
         adapters: { storage },
         hosted: { relayUrl, getIdentityAssertion },
