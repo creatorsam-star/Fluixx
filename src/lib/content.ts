@@ -51,7 +51,7 @@ export async function publishPost(mediaPath: string, mediaType: "image" | "video
   return data.id as string;
 }
 
-export async function publishStory(mediaPath: string, mediaType: "image" | "video", caption: string, audience: "public" | "followers" = "followers") {
+export async function publishStory(mediaPath: string, mediaType: "image" | "video", caption: string, audience: "public" | "followers" | "close_friends" = "followers") {
   const userId = await currentUserId();
   const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
   const { data, error } = await supabase.from("stories").insert({
