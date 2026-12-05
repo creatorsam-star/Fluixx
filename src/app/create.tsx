@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { VideoEditor } from "@dahab-tech/react-native-media-editor/videoEditor";
+import { trimVideo } from "@dahab-tech/react-native-media-editor";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { createMyMediaUrl, deleteMyMedia, listMyMedia, uploadUserMedia, type UserMedia } from "../lib/media";
 import { supabase } from "../lib/supabase";
@@ -83,13 +84,15 @@ export default function CreateScreen() {
     if (!editingVideo) return;
     setBusy(true);
     try {
-      const response = await fetch(result.uri);
+      const compressed = await trimVideo(result.uri, { startMs: 0, endMs: result.durationMs, compression: { preset: "medium", maxDimension: 1080 } });
+      const finalUri = compressed.uri;
+      const response = await fetch(finalUri);
       if (!response.ok) throw new Error("The edited video could not be read.");
       const blob = await response.blob();
       const mimeType = blob.type?.startsWith("video/") ? blob.type : "video/mp4";
       if (blob.size > 25 * 1024 * 1024) throw new Error("The edited video is larger than FLUIXX’s 25 MB upload limit. Trim it shorter or lower its resolution and export again.");
       await uploadUserMedia({
-        uri: result.uri,
+        uri: finalUri,
         mimeType,
         fileSizeBytes: blob.size,
         mediaType: "video",
