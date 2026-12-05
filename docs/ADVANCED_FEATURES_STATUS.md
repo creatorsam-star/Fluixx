@@ -29,13 +29,13 @@ Chat message bodies are still plaintext in Supabase. No E2EE claim or badge is p
 
 Do not write custom cryptography or simply encrypt the body with a shared app key. That would not be E2EE. The current candidate React Native Signal wrappers have licensing/maintenance/audit concerns, so no unsafe dependency was added.
 
-### 2. LiveKit — CLIENT/BACKEND READY, SERVER NOT CONFIGURED
-The Supabase `livekit-token` function validates the signed-in user and resource membership, then issues scoped 10-minute tokens. The app cannot connect until a reachable LiveKit server exists and these Edge Function secrets are configured:
+### 2. LiveKit — SERVER AND SECRETS CONFIGURED; RUNTIME NOT DEVICE-VERIFIED
+The user created a LiveKit Cloud project and reported adding `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` to Supabase Edge Function secrets. The `livekit-token` Edge Function is ACTIVE (version 4) with JWT verification enabled; Supabase documents that newly set secrets are available to functions immediately, so redeployment is not required just to load secrets. This confirms configuration work, not a successful media connection. The app still needs a two-device runtime check for camera/microphone publishing, push delivery, reconnection, call end/decline, and live host/viewer/speaker permissions. The API secret must remain in Supabase only.
 - `LIVEKIT_URL` — server WebSocket URL (for example, `wss://your-host.example`)
 - `LIVEKIT_API_KEY`
 - `LIVEKIT_API_SECRET`
 
-Never put the API secret in the mobile app, source code, GitHub, or a chat message. Configure locally with the Supabase CLI (from the repo root, after installing/authenticating the CLI and linking the project):
+Never put the API secret in the mobile app, source code, GitHub, or a chat message. If secrets ever need rotation, use the Supabase Dashboard or CLI:
 ```sh
 supabase secrets set LIVEKIT_URL='wss://YOUR-LIVEKIT-HOST' LIVEKIT_API_KEY='YOUR-KEY' LIVEKIT_API_SECRET='YOUR-SECRET' --project-ref vgvgszpcptmfziwnmlye
 ```
@@ -61,7 +61,7 @@ CI passing is static validation, not a device test, penetration test or load tes
 - Accessibility/moderation: screen-reader labels, contrast, report/block flows, abuse/rate-limit testing, incident-response and backup restore drills.
 
 ## Remaining Supabase setting
-The Supabase Auth leaked-password protection advisor warning was still present at last audit. Enable leaked-password protection in Supabase Dashboard → Authentication → Settings before public launch. This is a dashboard action, not an app code change.
+Leaked-password protection remains disabled because the user reported that Supabase makes this control unavailable on the current free plan. Other email security settings were configured by the user. Revisit this control only if the project plan changes; do not ask the user to pay just to clear the warning.
 
 ## Cost note
 The app code and CI checks can be developed with free tooling, but real-time media needs a reachable LiveKit server and bandwidth; reliable production hosting, TURN, storage and traffic may create costs. Do not promise unlimited free video calls/live streaming.
