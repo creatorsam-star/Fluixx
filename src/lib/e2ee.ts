@@ -4,8 +4,13 @@ import * as SecureStore from "expo-secure-store";
 import { File, Paths } from "expo-file-system";
 import { AppState } from "react-native";
 import {
+  approveHostedSignalProtocolRelayDeviceLink,
   createHostedSignalProtocolClient,
+  joinHostedSignalProtocolRelayAccount,
+  listHostedSignalProtocolRelayDevices,
+  removeHostedSignalProtocolRelayDevice,
   type DefaultSignalProtocolClient,
+  type HostedSignalProtocolRelayOwnDevice,
   type IdentityAssertionRequest,
 } from "@open-e2ee/signal-protocol-sdk";
 import { expoStore } from "@open-e2ee/signal-protocol-sdk/local/store/expo";
@@ -401,6 +406,61 @@ export async function deleteE2EEText(conversationId: string, peerRelayUserId: st
   await sendWire(peerRelayUserId, { version: 1, kind: "delete", conversationId, targetMessageId: messageId, timestamp });
   await db.runAsync("UPDATE e2ee_messages SET body = NULL, deleted_at = ? WHERE message_id = ?", new Date(timestamp).toISOString(), messageId);
   for (const listener of listeners) listener(conversationId);
+}
+
+const noOpE2EEListener = (_conversationId: string) => undefined;
+
+export async function joinE2EEAccount(onLinkCode: (code: string) => void) {
+  if (!relayUrl) throw new Error("E2EE Relay URL is not configured.");
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) throw error ?? new Error("Sign in to FLUIXX before linking this device.");
+  if (activeAppUserId && activeAppUserId !== user.id) throw new Error("Another FLUIXX account is active on this device.");
+  activeAppUserId = user.id;
+  const storage = currentProtocolStore ?? await expoStore({ name: `fluixx-signal-${user.id}.db` });
+  currentProtocolStore = storage;
+  const joined = await joinHostedSignalProtocolRelayAccount({
+    adapters: { storage },
+    hosted: {
+      relayUrl,
+      onLinkCode,
+      deviceName: "FLUIXX mobile",
+      confirmAccount: async () => true,
+    },
+  });
+  const client = joined.client;
+  client.registerHook("onMessageDecrypted", async envelope => { await acceptIncoming(envelope); });
+  client.startRelaySubscription();
+  unbindRelayLifecycle = bindSignalProtocolRelayLifecycle(client, AppState);
+  clientPromise = Promise.resolve(client);
+  const { data: existing, error: lookupError } = await supabase
+    .from("e2ee_accounts").select("relay_user_id").eq("user_id", user.id).maybeSingle();
+  if (lookupError) throw lookupError;
+  if (existing && existing.relay_user_id !== client.userId) {
+    throw new Error("The linked device identity does not match this FLUIXX account.");
+  }
+  if (!existing) {
+    const { error: insertError } = await supabase.from("e2ee_accounts").insert({ user_id: user.id, relay_user_id: client.userId });
+    if (insertError) throw insertError;
+  }
+  await openEncryptedHistory();
+  return { relayUserId: client.userId, deviceId: joined.deviceId };
+}
+
+export async function approveE2EEDeviceLink(linkCode: string) {
+  const code = linkCode.trim();
+  if (!code || code.length > 128) throw new Error("Enter the current device-link code.");
+  const { client } = await startE2EE(noOpE2EEListener);
+  return approveHostedSignalProtocolRelayDeviceLink(client, code);
+}
+
+export async function listE2EEDevices(): Promise<readonly HostedSignalProtocolRelayOwnDevice[]> {
+  const { client } = await startE2EE(noOpE2EEListener);
+  return listHostedSignalProtocolRelayDevices(client);
+}
+
+export async function removeE2EEDevice(deviceId: number) {
+  const { client } = await startE2EE(noOpE2EEListener);
+  await removeHostedSignalProtocolRelayDevice(client, deviceId);
 }
 
 export async function getE2EESafetyNumber(peerRelayUserId: string) {
