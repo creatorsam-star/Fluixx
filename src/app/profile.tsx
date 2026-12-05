@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { supabase } from "../lib/supabase";
 import { getMyProfile, saveMyProfile } from "../lib/profile";
 
@@ -12,7 +12,6 @@ export default function ProfileScreen() {
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [bio, setBio] = useState("");
-  const [isPrivate, setIsPrivate] = useState(false);
   const [hasProfile, setHasProfile] = useState(false);
 
   const load = useCallback(async () => {
@@ -33,7 +32,6 @@ export default function ProfileScreen() {
         setUsername(profile.username);
         setDisplayName(profile.display_name);
         setBio(profile.bio);
-        setIsPrivate(profile.is_private);
       } else {
         setHasProfile(false);
         setDisplayName(String(user.user_metadata?.display_name ?? ""));
@@ -51,7 +49,7 @@ export default function ProfileScreen() {
     if (!userId) return;
     setSaving(true);
     try {
-      await saveMyProfile({ id: userId, username, display_name: displayName, bio, is_private: isPrivate });
+      await saveMyProfile({ id: userId, username, display_name: displayName, bio, is_private: false });
       setHasProfile(true);
       Alert.alert("Profile saved", "Your FLUIXX profile has been updated.");
     } catch (error) {
@@ -90,12 +88,11 @@ export default function ProfileScreen() {
       <TextInput value={username} onChangeText={setUsername} placeholder="Username (3–20 characters)" placeholderTextColor="#778098" autoCapitalize="none" style={s.input} maxLength={20} />
       <TextInput value={displayName} onChangeText={setDisplayName} placeholder="Display name" placeholderTextColor="#778098" style={s.input} maxLength={40} />
       <TextInput value={bio} onChangeText={setBio} placeholder="Bio (optional, up to 160 characters)" placeholderTextColor="#778098" style={[s.input,s.bio]} multiline maxLength={160} />
-      <View style={s.privacy}><Text style={s.privacyText}>Private account</Text><Switch value={isPrivate} onValueChange={setIsPrivate} trackColor={{true:"#6D4AFF"}} /></View>
       <Pressable style={[s.button,saving && s.disabled]} disabled={saving} onPress={save}>
         {saving ? <ActivityIndicator color="#fff" /> : <Text style={s.buttonText}>Save profile</Text>}
       </Pressable>
       <Pressable style={s.signout} onPress={signOut}><Text style={s.signoutText}>Sign out</Text></Pressable>
-      <Text style={s.note}>Username: 3–20 lowercase letters, numbers or underscores. Private-account follow approvals will be added before private profiles are publicly launched.</Text>
+      <Text style={s.note}>Username: 3–20 lowercase letters, numbers or underscores. Private-account privacy controls are not enabled yet, so do not use this account for sensitive content.</Text>
     </View>
   );
 }
@@ -110,8 +107,6 @@ const s=StyleSheet.create({
   copy:{color:"#9099B0",fontSize:13,marginTop:10,textAlign:"center",lineHeight:20},
   input:{width:"100%",backgroundColor:"#111827",borderColor:"#303A50",borderWidth:1,borderRadius:13,color:"#fff",padding:14,marginBottom:11,fontSize:14},
   bio:{minHeight:82,textAlignVertical:"top"},
-  privacy:{width:"100%",backgroundColor:"#111827",borderRadius:13,paddingHorizontal:15,paddingVertical:7,marginBottom:14,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},
-  privacyText:{color:"#fff",fontSize:13,fontWeight:"600"},
   button:{backgroundColor:"#6D4AFF",borderRadius:13,paddingVertical:15,paddingHorizontal:24,marginTop:5,minWidth:190,alignItems:"center"},
   buttonText:{color:"#fff",fontWeight:"800",fontSize:13},
   disabled:{opacity:.5},
