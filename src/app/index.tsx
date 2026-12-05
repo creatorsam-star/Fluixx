@@ -111,5 +111,8 @@ const s=StyleSheet.create({
  comments:{padding:13,borderTopWidth:1,borderTopColor:"#283248"},commentsTitle:{color:"white",fontWeight:"800",marginBottom:8},comment:{color:"#D1D5DB",fontSize:12,marginBottom:7},commentUser:{color:"#C4B5FD",fontWeight:"800"},
  commentComposer:{flexDirection:"row",alignItems:"center",gap:8},commentInput:{flex:1,color:"white",backgroundColor:"#202940",padding:10,borderRadius:10,fontSize:12},
  empty:{padding:22,backgroundColor:"#111827",borderRadius:15,alignItems:"center"},emptyTitle:{color:"white",fontWeight:"800",marginBottom:6},
- footer:{color:"#667085",fontSize:10,textAlign:"center",marginTop:18}
+ footer:{color:"#667085",fontSize:10,textAlign:"center",marginTop:18},
+ storyViewer:{flex:1,backgroundColor:"#05070D",paddingTop:55,paddingHorizontal:18,paddingBottom:35},
+ viewerTop:{flexDirection:"row",justifyContent:"space-between",alignItems:"center"},viewerUser:{color:"white",fontWeight:"800",fontSize:14},viewerClose:{color:"white",fontSize:22,padding:8},
+ viewerImage:{flex:1,width:"100%",marginVertical:18},viewerVideo:{flex:1,alignItems:"center",justifyContent:"center"},viewerCaption:{color:"white",fontSize:15,lineHeight:22,marginTop:10},viewerExpiry:{color:"#929BB2",fontSize:10,marginTop:12}
 });
