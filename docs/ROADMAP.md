@@ -35,7 +35,7 @@ FLUIXX is being built Android-first with a **$0 startup budget**. Free-tier serv
 - Database write throttles for posts, comments, messages, follows and reports.
 - Reporting submission, staff-only moderation queue and moderation audit trail exist. Staff access requires a trusted app_metadata role claim.
 - Account export/deletion, appeals and full anti-spam monitoring remain.
-- Moderator console, appeals, formal account export/deletion, backup/restore exercises, full anti-spam monitoring and device acceptance tests remain.
+- Moderator queue/audit, account export/deletion, private notification controls and database write throttles are implemented. Appeals, staff suspension/content-takedown workflows, backup/restore exercises, full anti-spam monitoring and device acceptance tests remain.
 - See [Stage 7](STAGE_7_SAFETY_RELIABILITY.md).
 
 ## Stage 8 — Premium and advanced features — NOT STARTED
