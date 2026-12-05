@@ -39,6 +39,28 @@ Deno.serve(async (req: Request) => {
   if (e2eeError) return json({ error: "Could not verify both encrypted identities." }, 500);
   if ((e2eeAccounts ?? []).length !== 2) return json({ error: "Both participants must finish E2EE setup before legacy history can be purged." }, 409);
 
+  // Destructive history deletion requires a separate, recent confirmation from each participant.
+  const consentTime = new Date().toISOString();
+  const { error: consentError } = await admin.from("e2ee_history_purge_consents").upsert(
+    { conversation_id: conversationId, user_id: authData.user.id, confirmed_at: consentTime },
+    { onConflict: "conversation_id,user_id" },
+  );
+  if (consentError) return json({ error: "Could not record your history-deletion consent." }, 500);
+  const consentCutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  const { data: consents, error: consentLookupError } = await admin.from("e2ee_history_purge_consents")
+    .select("user_id").eq("conversation_id", conversationId).gte("confirmed_at", consentCutoff);
+  if (consentLookupError) return json({ error: "Could not verify both participants' consent." }, 500);
+  const consentedUsers = new Set((consents ?? []).map(row => row.user_id));
+  if (!memberIds.every(userId => consentedUsers.has(userId))) {
+    return json({
+      deleted: false,
+      pending_consent: true,
+      consents_received: memberIds.filter(userId => consentedUsers.has(userId)).length,
+      consents_required: 2,
+      message: "Your consent is recorded. The other participant must open this conversation and separately confirm deletion within 10 minutes. No history has been deleted.",
+    }, 202);
+  }
+
   const messageIds: string[] = [];
   const mediaPaths = new Set<string>();
   for (let offset = 0; ; offset += 500) {
@@ -97,6 +119,8 @@ Deno.serve(async (req: Request) => {
     const { error: deleteError } = await admin.from("messages").delete().in("id", batch);
     if (deleteError) return json({ error: "Some message data may remain after attachment cleanup. Retry or contact support.", messages_deleted: 0, attachments_removed: attachmentsRemoved }, 500);
   }
+
+  await admin.from("e2ee_history_purge_consents").delete().eq("conversation_id", conversationId);
 
   return json({
     deleted: true,
