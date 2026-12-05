@@ -26,10 +26,13 @@ This roadmap is designed around a **$0 startup budget**. Free tiers are for deve
 - Camera video capture, video playback, compression, upload progress/retry, public feed publishing and moderation remain outstanding.
 - See [Stage 3 Media](STAGE_3_MEDIA.md).
 
-## Stage 4 — Social graph and interactions
-- Follow requests, followers/following, blocks and mutes.
-- Likes, comments, replies, saves, shares and reposts.
-- Notifications and user controls.
+## Stage 4 — Social graph foundation — PARTIALLY IMPLEMENTED
+- Username search and follow actions.
+- Follow relationships with pending requests for accounts marked private.
+- Inbox UI to accept or decline follow requests.
+- Profile privacy toggle, private-content authorization, follower/following lists, blocks, mutes and reports remain outstanding.
+- Likes, comments, replies, saves, shares, reposts and notifications remain outstanding.
+- See [Stage 4 Social Graph](STAGE_4_SOCIAL.md).
 
 ## Stage 5 — Feed, Stories and creator tools
 - Public feed with pagination and visibility rules.
