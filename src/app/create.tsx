@@ -173,6 +173,7 @@ export default function CreateScreen() {
                   { text: "Cancel", style: "cancel" }
                 ])}><Text style={s.publish}>Post</Text></Pressable>
                 <Pressable onPress={() => Alert.alert("Share Story", "Choose who can view this 24-hour Story.", [
+                  { text: "Public", onPress: async () => { try { await publishStory(item.storage_path, item.media_type, item.caption, "public"); Alert.alert("Public Story shared", "Your active Story is available to everyone signed in, subject to your profile and block settings."); } catch (error) { Alert.alert("Story failed", error instanceof Error ? error.message : "Try again."); } } },
                   { text: "Followers", onPress: async () => { try { await publishStory(item.storage_path, item.media_type, item.caption, "followers"); Alert.alert("Story shared", "Your Story expires after 24 hours."); } catch (error) { Alert.alert("Story failed", error instanceof Error ? error.message : "Try again."); } } },
                   { text: "Close Friends", onPress: async () => { try { await publishStory(item.storage_path, item.media_type, item.caption, "close_friends"); Alert.alert("Close Friends Story shared", "Only people on your Close Friends list can view it."); } catch (error) { Alert.alert("Story failed", error instanceof Error ? error.message : "Add people to your Close Friends list first."); } } },
                   { text: "Cancel", style: "cancel" }
@@ -183,7 +184,7 @@ export default function CreateScreen() {
           </View>
         ))
       }
-      <Text style={s.footer}>This is private storage, not yet a public post or Story. Public sharing will be added after feed visibility and moderation controls are ready.</Text>
+      <Text style={s.footer}>Your uploads stay private until you publish them as a post or share them as a Story. Published content follows your audience, profile privacy and block settings.</Text>
       </ScrollView>
     </>
   );
