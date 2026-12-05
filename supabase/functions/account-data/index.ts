@@ -1,0 +1,91 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
+
+Deno.serve(async (req: Request) => {
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  const authorization = req.headers.get("Authorization") ?? "";
+  const jwt = authorization.replace(/^Bearer\s+/i, "");
+  if (!jwt) return json({ error: "Authentication required" }, 401);
+
+  const url = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !anonKey || !serviceKey) return json({ error: "Server configuration incomplete" }, 500);
+
+  const auth = createClient(url, anonKey, { global: { headers: { Authorization: `Bearer ${jwt}` } }, auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: authData, error: authError } = await auth.auth.getUser(jwt);
+  if (authError || !authData.user) return json({ error: "Your session is invalid. Sign in again." }, 401);
+  const user = authData.user;
+  const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const body = await req.json().catch(() => ({}));
+  const action = body?.action;
+
+  if (action === "export") {
+    const { data: profile, error: profileError } = await admin.from("profiles").select("*").eq("id", user.id).maybeSingle();
+    if (profileError) return json({ error: "Could not export profile data." }, 500);
+    const [media, posts, stories, follows, blocks, likes, comments, reports, memberships, notifications, creator, push] = await Promise.all([
+      admin.from("user_media").select("*").eq("user_id", user.id),
+      admin.from("posts").select("*").eq("author_id", user.id),
+      admin.from("stories").select("*").eq("author_id", user.id),
+      admin.from("user_follows").select("*").or(`follower_id.eq.${user.id},following_id.eq.${user.id}`),
+      admin.from("user_blocks").select("*").or(`blocker_id.eq.${user.id},blocked_id.eq.${user.id}`),
+      admin.from("post_likes").select("*").eq("user_id", user.id),
+      admin.from("post_comments").select("*").eq("author_id", user.id),
+      admin.from("user_reports").select("id,reporter_id,reported_user_id,reason,details,status,created_at").eq("reporter_id", user.id),
+      admin.from("conversation_members").select("conversation_id,joined_at,last_read_at").eq("user_id", user.id),
+      admin.from("notifications").select("*").eq("recipient_id", user.id),
+      admin.from("creator_settings").select("*").eq("user_id", user.id).maybeSingle(),
+      admin.from("device_push_tokens").select("platform,device_label,enabled,created_at").eq("user_id", user.id),
+    ]);
+    const results = [media,posts,stories,follows,blocks,likes,comments,reports,memberships,notifications,creator,push];
+    if (results.some(r => r.error)) return json({ error: "Some account data could not be exported. Please retry or contact support." }, 500);
+    const conversationIds = (memberships.data ?? []).map(row => row.conversation_id);
+    const [conversations, messages] = conversationIds.length ? await Promise.all([
+      admin.from("conversations").select("*").in("id", conversationIds),
+      admin.from("messages").select("*").in("conversation_id", conversationIds).order("created_at", { ascending: true }),
+    ]) : [{ data: [], error: null }, { data: [], error: null }];
+    if (conversations.error || messages.error) return json({ error: "Conversation data could not be exported. Please retry." }, 500);
+    return json({
+      product: "FLUIXX",
+      exported_at: new Date().toISOString(),
+      account: { id: user.id, email: user.email ?? null, created_at: user.created_at, last_sign_in_at: user.last_sign_in_at ?? null },
+      profile,
+      media: media.data,
+      posts: posts.data,
+      stories: stories.data,
+      follows: follows.data,
+      blocks: blocks.data,
+      likes: likes.data,
+      comments: comments.data,
+      reports_submitted: reports.data,
+      conversation_memberships: memberships.data,
+      conversations: conversations.data,
+      messages_in_joined_conversations: messages.data,
+      notifications: notifications.data,
+      creator_settings: creator.data,
+      push_devices: push.data,
+      note: "This export contains account records and media metadata. It does not bundle original media file bytes."
+    });
+  }
+
+  if (action === "delete") {
+    if (body?.confirm !== "DELETE_MY_FLUIXX_ACCOUNT") return json({ error: "Explicit deletion confirmation is required." }, 400);
+    // All user uploads and chat attachments are stored directly under the user's UUID folder.
+    const bucket = admin.storage.from("user-media");
+    const listed = await bucket.list(user.id, { limit: 1000, offset: 0 });
+    if (listed.error) return json({ error: "Could not prepare your stored media for deletion. No account deletion was performed." }, 500);
+    const paths = (listed.data ?? []).filter(item => item.name && item.id).map(item => `${user.id}/${item.name}`);
+    if (paths.length) {
+      const removed = await bucket.remove(paths);
+      if (removed.error) return json({ error: "Could not remove all of your stored media. No account deletion was performed." }, 500);
+    }
+    const { error: deleteError } = await admin.auth.admin.deleteUser(user.id, false);
+    if (deleteError) return json({ error: "Your media was removed, but account deletion did not complete. Contact FLUIXX support before retrying." }, 500);
+    return json({ deleted: true, message: "Your FLUIXX account and associated database records have been deleted. Some already-issued access tokens may remain valid until they expire." });
+  }
+
+  return json({ error: "Unsupported action." }, 400);
+});
