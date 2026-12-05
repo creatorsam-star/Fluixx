@@ -59,11 +59,16 @@ The first device identity is stored in encrypted local storage. Losing that devi
 
 ## Current scope and safety boundaries
 
-- Text messages use the Signal Protocol Relay and are encrypted before leaving the sender's device.
-- The Relay sees routing/timing/size metadata, not plaintext.
-- The local message history database refuses to open unless SQLCipher is present and its cipher version can be queried.
+- Direct one-to-one text messages use the Signal Protocol Relay and are encrypted before leaving the sender's device.
+- Image, video, and voice attachments use the Relay's encrypted attachment workflow. The app uploads ciphertext and sends the decryption pointer inside an E2EE message. The decrypted file is cached in the app's private cache while needed and the app attempts to delete cached decrypted files on sign-out.
+- The Relay sees routing, timing, and size metadata, not plaintext.
+- The local message history and protocol state use SQLCipher-backed device storage. The app refuses to open its local history if SQLCipher is unavailable.
 - Legacy messages already stored in Supabase remain plaintext; this change does not retroactively encrypt them.
-- E2EE mode blocks plaintext fallback. If the Relay or identity setup fails, sending is blocked.
-- Image/video/voice attachments are intentionally disabled in E2EE mode until the SDK's encrypted attachment object-store workflow is fully integrated.
-- Device linking, read receipts, push wake integration, group E2EE, and independent security review remain outstanding.
-- OpenE2EE states its SDK has not been independently audited. Do not treat this as a security certification.
+- E2EE mode blocks plaintext fallback. If the Relay, peer identity, or local encrypted storage is unavailable, sending is blocked.
+- E2EE is currently limited to direct one-to-one chats. Group chat sends remain blocked when E2EE is configured.
+- Device linking/recovery, E2EE read receipts, Relay push-wake integration, E2EE group chats, and independent security review remain outstanding.
+- The OpenE2EE SDK states that it has not been independently audited. Do not treat this as a security certification.
+
+## Sandbox limits
+
+The Relay Sandbox is for development only. Its published limits include 10,000 delivery units per usage period, 2,500 attachment uploads, and 100 MB of live encrypted storage; default ciphertext retention is 24 hours. Use it for two-device testing, not as the production service. See the Relay Console for the current limits and usage terms.
