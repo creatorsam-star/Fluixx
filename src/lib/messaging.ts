@@ -16,6 +16,8 @@ export type ChatMessage = {
   sender_id: string;
   message_type: "text" | "image" | "video" | "voice";
   body: string | null;
+  media_path?: string | null;
+  media_url?: string | null;
   created_at: string;
 };
 
@@ -103,13 +105,17 @@ export async function startDirectConversation(targetUserId: string): Promise<str
 export async function listMessages(conversationId: string): Promise<ChatMessage[]> {
   const { data, error } = await supabase
     .from("messages")
-    .select("id, conversation_id, sender_id, message_type, body, created_at")
+    .select("id, conversation_id, sender_id, message_type, body, media_path, created_at")
     .eq("conversation_id", conversationId)
     .is("deleted_at", null)
     .order("created_at", { ascending: true })
     .limit(100);
   if (error) throw error;
-  return (data ?? []) as ChatMessage[];
+  return Promise.all((data ?? []).map(async (row: any) => {
+    if (!row.media_path) return row as ChatMessage;
+    const { data: signed } = await supabase.storage.from("user-media").createSignedUrl(row.media_path, 300);
+    return { ...row, media_url: signed?.signedUrl ?? null } as ChatMessage;
+  }));
 }
 
 export async function sendTextMessage(conversationId: string, body: string): Promise<void> {
@@ -124,4 +130,24 @@ export async function sendTextMessage(conversationId: string, body: string): Pro
     body: text,
   });
   if (error) throw error;
+}
+
+export async function sendMediaMessage(conversationId: string, uri: string, mimeType: string, messageType: "image" | "video" | "voice") {
+  const user = await requireUser();
+  const ext = mimeType.includes("png") ? "png" : mimeType.includes("webp") ? "webp" : mimeType.includes("mp4") ? "mp4" : mimeType.includes("quicktime") ? "mov" : mimeType.includes("webm") ? "webm" : "m4a";
+  const path = user.id + "/chat-" + Date.now() + "-" + Math.random().toString(36).slice(2) + "." + ext;
+  const response = await fetch(uri);
+  if (!response.ok) throw new Error("Could not read this attachment.");
+  const blob = await response.blob();
+  if (!blob.size || blob.size > 25 * 1024 * 1024) throw new Error("Attachments must be 25 MB or smaller.");
+  const { error: uploadError } = await supabase.storage.from("user-media").upload(path, blob, { contentType: mimeType, upsert: false });
+  if (uploadError) throw uploadError;
+  const { error } = await supabase.from("messages").insert({
+    conversation_id: conversationId, sender_id: user.id, message_type: messageType,
+    media_path: path, body: null,
+  });
+  if (error) {
+    await supabase.storage.from("user-media").remove([path]);
+    throw error;
+  }
 }
