@@ -40,7 +40,7 @@ export default function ChatScreen() {
   const e2eeListener = useCallback((conversationId: string) => {
     if (conversationId !== id || !relayIdRef.current) return;
     void listE2EEMessages(conversationId, relayIdRef.current).then(setMessages).catch(() => undefined);
-  }, [id, e2eeListener]);
+  }, [id]);
 
   const load = useCallback(async () => {
     if (!id) return;
