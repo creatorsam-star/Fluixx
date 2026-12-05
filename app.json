@@ -55,7 +55,13 @@
         }
       ],
       "@livekit/react-native-expo-plugin",
-      "@config-plugins/react-native-webrtc"
+      "@config-plugins/react-native-webrtc",
+      [
+        "@rbayuokt/expo-face-vision",
+        {
+          "cameraPermission": "FLUIXX uses your camera for real-time face tracking and AR camera effects."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
