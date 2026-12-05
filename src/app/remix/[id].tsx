@@ -23,6 +23,8 @@ export default function RemixRecordingScreen() {
   const [sourceUrl, setSourceUrl] = useState<string | null>(null);
   const [sourceCaption, setSourceCaption] = useState("");
   const [caption, setCaption] = useState("");
+  const [sourceStart, setSourceStart] = useState("0");
+  const [sourceEnd, setSourceEnd] = useState("5");
   const [loading, setLoading] = useState(true);
   const [recording, setRecording] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -90,10 +92,11 @@ export default function RemixRecordingScreen() {
         const sourcePortrait = sourceMeta.height >= sourceMeta.width;
         const responsePortrait = responseMeta.height >= responseMeta.width;
         if (sourcePortrait !== responsePortrait) throw new Error("For this stitch export, the original and your recording must have the same orientation. Please choose a portrait original.");
-        const sourceSegment = await MediaToolkit.trimVideo(sourceDownload.uri, {
-          startTime: 0,
-          endTime: Math.min(5000, sourceMeta.duration),
-        });
+        const startMs = Math.max(0, Number(sourceStart) * 1000);
+        const endMs = Math.min(Number(sourceEnd) * 1000, sourceMeta.duration);
+        if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) throw new Error("Choose a valid stitch segment with an end time after the start time.");
+        if (endMs - startMs > 30000) throw new Error("The selected original segment can be up to 30 seconds.");
+        const sourceSegment = await MediaToolkit.trimVideo(sourceDownload.uri, { startTime: startMs, endTime: endMs });
         const [sourceReady, responseReady] = await Promise.all([
           MediaToolkit.compressVideo(sourceSegment.uri, { quality: "medium", width: 720 }),
           MediaToolkit.compressVideo(result.uri, { quality: "medium", width: 720 }),
@@ -183,7 +186,11 @@ export default function RemixRecordingScreen() {
   return (
     <View style={styles.screen}>
       <Text style={styles.heading}>{isStitch ? "Stitch a response" : "Record your duet"}</Text>
-      <Text style={styles.muted}>{isStitch ? "The first five seconds of the original will be followed by your response in one video." : "The original and your camera appear together while you record."}</Text>
+      <Text style={styles.muted}>{isStitch ? "Choose the original segment, then your response is appended into one video." : "The original and your camera appear together while you record."}</Text>
+      {isStitch && <View style={styles.segmentRow}>
+        <View style={styles.segmentField}><Text style={styles.segmentLabel}>Start (seconds)</Text><TextInput value={sourceStart} onChangeText={setSourceStart} keyboardType="decimal-pad" style={styles.segmentInput}/></View>
+        <View style={styles.segmentField}><Text style={styles.segmentLabel}>End (seconds)</Text><TextInput value={sourceEnd} onChangeText={setSourceEnd} keyboardType="decimal-pad" style={styles.segmentInput}/></View>
+      </View>}
       <View style={styles.stage}>
         <View style={styles.sourcePane}>
           <SourcePreview uri={sourceUrl} />
@@ -204,7 +211,7 @@ export default function RemixRecordingScreen() {
       </View>
       <TextInput value={caption} onChangeText={setCaption} style={styles.input} placeholder="Add a caption" placeholderTextColor="#7C8499" maxLength={2200} />
       {saving && <View style={styles.saving}><ActivityIndicator color="#C4B5FD" /><Text style={styles.muted}>Uploading and publishing…</Text></View>}
-      <Text style={styles.note}>{isStitch ? "Stitch export: first five seconds of the original, followed by your recorded response. Both clips are compressed to 720px and concatenated locally; source and response must have matching orientation." : "Duet export: your camera and the original are cropped into side-by-side vertical panes and rendered into one 1080×1920 video. Their audio tracks are mixed at 50% each."}</Text>
+      <Text style={styles.note}>{isStitch ? "Stitch export: your selected original segment is followed by your response. Both clips are compressed to 720px and concatenated locally; source and response must have matching orientation." : "Duet export: your camera and the original are cropped into side-by-side vertical panes and rendered into one 1080×1920 video. Their audio tracks are mixed at 50% each."}</Text>
     </View>
   );
 }
@@ -227,4 +234,5 @@ const styles = StyleSheet.create({
   input: { color: "white", backgroundColor: "#151C2B", borderColor: "#303A50", borderWidth: 1, borderRadius: 12, padding: 13 },
   saving: { flexDirection: "row", gap: 8, alignItems: "center" },
   note: { color: "#75809A", fontSize: 10, lineHeight: 15, paddingBottom: 10 },
+  segmentRow:{flexDirection:"row",gap:10},segmentField:{flex:1},segmentLabel:{color:"#9AA3B8",fontSize:10,fontWeight:"800",marginBottom:5},segmentInput:{color:"white",backgroundColor:"#151C2B",borderColor:"#303A50",borderWidth:1,borderRadius:10,padding:10},
 });
