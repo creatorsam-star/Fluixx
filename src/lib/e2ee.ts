@@ -13,8 +13,8 @@ import { supabase } from "./supabase";
 import type { ChatMessage } from "./messaging";
 
 const relayUrl = process.env.EXPO_PUBLIC_OPEN_E2EE_SIGNAL_RELAY_URL?.trim();
-const DB_NAME = "fluixx-e2ee-message-history.db";
-const DB_KEY_NAME = "fluixx.e2ee.message-history-key.v1";
+const DB_NAME_PREFIX = "fluixx-e2ee-message-history";
+const DB_KEY_NAME_PREFIX = "fluixx.e2ee.message-history-key.v1";
 
 type WireMessage =
   | { version: 1; kind: "text"; conversationId: string; body: string; timestamp: number }
@@ -23,6 +23,8 @@ type WireMessage =
 
 let clientPromise: Promise<DefaultSignalProtocolClient> | null = null;
 let databasePromise: Promise<SQLite.SQLiteDatabase> | null = null;
+let activeAppUserId: string | null = null;
+let currentProtocolStore: Awaited<ReturnType<typeof expoStore>> | null = null;
 let unbindRelayLifecycle: (() => void) | null = null;
 const listeners = new Set<(conversationId: string) => void>();
 
@@ -35,18 +37,20 @@ function bytesToHex(bytes: Uint8Array): string {
 async function openEncryptedHistory(): Promise<SQLite.SQLiteDatabase> {
   if (databasePromise) return databasePromise;
   databasePromise = (async () => {
-    const db = await SQLite.openDatabaseAsync(DB_NAME);
+    if (!activeAppUserId) throw new Error("Sign in before opening encrypted message history.");
+    const db = await SQLite.openDatabaseAsync(`${DB_NAME_PREFIX}-${activeAppUserId}.db`);
     const cipher = await db.getFirstAsync<{ cipher_version: string }>("PRAGMA cipher_version");
     if (!cipher?.cipher_version) {
       await db.closeAsync();
       throw new Error("Encrypted chat history is unavailable in this app build. Install the FLUIXX development/release build with SQLCipher; Expo Go is not supported.");
     }
-    let key = await SecureStore.getItemAsync(DB_KEY_NAME);
+    const keyName = `${DB_KEY_NAME_PREFIX}.${activeAppUserId}`;
+    let key = await SecureStore.getItemAsync(keyName);
     if (!key) {
       const bytes = new Uint8Array(32);
       globalThis.crypto.getRandomValues(bytes);
       key = bytesToHex(bytes);
-      await SecureStore.setItemAsync(DB_KEY_NAME, key, {
+      await SecureStore.setItemAsync(keyName, key, {
         keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
       });
     }
@@ -149,10 +153,17 @@ async function acceptIncoming(message: {
 
 export async function startE2EE(onConversationChanged: (conversationId: string) => void) {
   if (!relayUrl) throw new Error("E2EE Relay URL is not configured.");
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (userError || !user) throw userError ?? new Error("Sign in to FLUIXX before enabling encrypted messaging.");
+  if (activeAppUserId && activeAppUserId !== user.id) {
+    throw new Error("Another FLUIXX account still has an active encrypted session on this device. Sign out and reopen the chat.");
+  }
+  activeAppUserId = user.id;
   listeners.add(onConversationChanged);
   if (!clientPromise) {
     clientPromise = (async () => {
-      const storage = await expoStore();
+      const storage = await expoStore({ name: `fluixx-signal-${user.id}.db` });
+      currentProtocolStore = storage;
       const getIdentityAssertion = async (request: IdentityAssertionRequest) => {
         const { data: { session }, error: sessionError } = await supabase.auth.getSession();
         if (sessionError || !session?.access_token) throw new Error("Sign in to FLUIXX before enabling encrypted messaging.");
@@ -185,8 +196,6 @@ export async function startE2EE(onConversationChanged: (conversationId: string) 
   }
   const client = await clientPromise;
   const db = await openEncryptedHistory();
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) throw error ?? new Error("Sign in to enable encrypted messaging.");
   const { data: existing, error: lookupError } = await supabase
     .from("e2ee_accounts").select("relay_user_id").eq("user_id", user.id).maybeSingle();
   if (lookupError) throw lookupError;
@@ -209,11 +218,20 @@ export function stopE2EEListener(onConversationChanged: (conversationId: string)
 export async function stopE2EE() {
   unbindRelayLifecycle?.();
   unbindRelayLifecycle = null;
-  if (clientPromise) {
-    const client = await clientPromise.catch(() => null);
-    clientPromise = null;
-    if (client) await client.stop();
+  const client = clientPromise ? await clientPromise.catch(() => null) : null;
+  clientPromise = null;
+  if (client) await client.stop();
+  listeners.clear();
+  if (databasePromise) {
+    const db = await databasePromise.catch(() => null);
+    databasePromise = null;
+    if (db) await db.closeAsync();
   }
+  if (currentProtocolStore) {
+    await currentProtocolStore.close();
+    currentProtocolStore = null;
+  }
+  activeAppUserId = null;
 }
 
 export async function getE2EEPeerRelayId(peerAppUserId: string): Promise<string> {
