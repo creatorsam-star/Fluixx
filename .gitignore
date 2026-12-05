@@ -10,3 +10,5 @@ web-build/
 *.p8
 *.p12
 *.key
+
+e2ee-relay-private.jwk.json
