@@ -117,10 +117,11 @@ export async function listMessages(conversationId: string): Promise<ChatMessage[
     .select("id, conversation_id, sender_id, message_type, body, media_path, created_at")
     .eq("conversation_id", conversationId)
     .is("deleted_at", null)
-    .order("created_at", { ascending: true })
+    // Fetch the newest page so active conversations do not open at their oldest messages.
+    .order("created_at", { ascending: false })
     .limit(100);
   if (error) throw error;
-  const rows = data ?? [];
+  const rows = (data ?? []).reverse();
   const incoming = rows.filter((row: any) => row.sender_id !== user.id);
   if (incoming.length) {
     const { error: receiptError } = await supabase.from("message_receipts").upsert(
