@@ -78,7 +78,7 @@ export default function InboxScreen() {
         conversations.length === 0 ? <View style={s.empty}><Text style={s.symbol}>✉</Text><Text style={s.emptyTitle}>No conversations yet</Text><Text style={s.copy}>Search for a username above to start a private chat.</Text></View> :
         conversations.map(row => (
           <Pressable key={row.id} style={s.card} onPress={() => router.push({ pathname: "/chat/[id]", params: { id: row.id } })}>
-            <View style={s.details}><Text style={s.name}>{row.label}</Text><Text style={s.username}>{row.subtitle}</Text></View>
+            <View style={s.details}><Text style={s.name}>{row.label}</Text><Text style={s.username}>{row.subtitle}</Text>{row.streakCount > 0 ? <Text style={s.streak}>🔥 {row.streakCount} day streak{row.streakCompletedToday ? " · today complete" : ""}</Text> : null}</View>
             <Text style={s.open}>Open ›</Text>
           </Pressable>
         ))
@@ -95,7 +95,7 @@ export default function InboxScreen() {
           </View>
         ))
       }
-      <Text style={s.note}>Messages are currently text-only and refresh every five seconds. End-to-end encryption and voice notes are not yet implemented.</Text>
+      <Text style={s.note}>Direct-message streaks count a day only after both people send a message. Voice notes and media attachments are available; end-to-end encryption and calls are not yet implemented.</Text>
     </ScrollView>
   );
 }
@@ -119,5 +119,6 @@ const s = StyleSheet.create({
   reject:{backgroundColor:"#303A50",paddingHorizontal:13,paddingVertical:9,borderRadius:9,alignItems:"center"},
   actionText:{color:"white",fontWeight:"800",fontSize:10},
   open:{color:"#A78BFA",fontWeight:"800"},
+  streak:{color:"#FDBA74",fontSize:11,fontWeight:"800",marginTop:4},
   note:{color:"#758099",fontSize:11,lineHeight:17,marginTop:24}
 });
