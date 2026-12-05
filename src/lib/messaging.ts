@@ -8,6 +8,8 @@ export type ConversationSummary = {
   updated_at: string;
   label: string;
   subtitle: string;
+  streakCount: number;
+  streakCompletedToday: boolean;
 };
 
 export type ChatMessage = {
@@ -45,6 +47,9 @@ export async function listConversations(): Promise<ConversationSummary[]> {
     .select("conversation_id, user_id")
     .in("conversation_id", ids);
   if (memberError) throw memberError;
+  const { data: streakRows, error: streakError } = await supabase.from("chat_streaks").select("conversation_id,streak_count,completed_date").in("conversation_id", ids);
+  if (streakError) throw streakError;
+  const streakMap = new Map((streakRows ?? []).map((row: any) => [row.conversation_id, row]));
   const otherIds = [...new Set((allMembers ?? []).filter(row => row.user_id !== user.id).map(row => row.user_id))];
   const { data: profiles, error: profileError } = otherIds.length
     ? await supabase.from("profiles").select("id, username, display_name").in("id", otherIds)
@@ -62,6 +67,8 @@ export async function listConversations(): Promise<ConversationSummary[]> {
       updated_at: row.updated_at,
       label: row.kind === "group" ? (row.title ?? "Group chat") : (names[0] ?? "New conversation"),
       subtitle: row.kind === "group" ? `${others.length + 1} members` : (others[0] ? `@${profileMap.get(others[0].user_id)?.username ?? "member"}` : "Conversation started"),
+      streakCount: (streakMap.get(row.id) as any)?.streak_count ?? 0,
+      streakCompletedToday: (streakMap.get(row.id) as any)?.completed_date === new Date().toISOString().slice(0, 10),
     };
   });
 }
