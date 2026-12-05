@@ -81,6 +81,14 @@ export default function HomeScreen() {
       }
       <Text style={s.footer}>FLUIXX feed · Audience rules and private media access are enforced by the database.</Text>
     </ScrollView>
+    <Modal visible={Boolean(selectedStory)} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => setSelectedStory(null)}>
+      <View style={s.storyViewer}>
+        <View style={s.viewerTop}><Text style={s.viewerUser}>@{selectedStory?.author?.username ?? "member"}</Text><Pressable onPress={() => setSelectedStory(null)}><Text style={s.viewerClose}>✕</Text></Pressable></View>
+        {selectedStory?.media_type === "image" && selectedStory.mediaUrl ? <Image source={{uri:selectedStory.mediaUrl}} style={s.viewerImage} resizeMode="contain"/> : <View style={s.viewerVideo}><Text style={s.play}>▶</Text><Text style={s.hint}>Video Story playback is coming next.</Text></View>}
+        <Text style={s.viewerCaption}>{selectedStory?.caption}</Text>
+        <Text style={s.viewerExpiry}>Stories disappear after 24 hours.</Text>
+      </View>
+    </Modal>
   );
 }
 
