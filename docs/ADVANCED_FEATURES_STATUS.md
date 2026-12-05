@@ -8,7 +8,8 @@ This document separates implemented foundations from features that must not be a
 - Feed shows Duet and Stitch actions only on video posts.
 - Native video editor is mounted in the Create screen and uses the native editor for trimming, crop, cover, filters, adjustments, speed, text, stickers and drawing. Exports are compressed before upload and still obey the 25 MiB file cap.
 - Supabase performance remediation: indexes added for 13 foreign keys; moderator RLS predicates use scalar subqueries; overlapping report SELECT policies were consolidated.
-- CI now includes a client-source secret scan and a production dependency audit.
+- CI now includes a client-source secret scan and a production dependency audit. A transitive `decode-uri-component` denial-of-service fix is pinned through npm overrides.
+- Supabase call-session and live-room database primitives now exist with RLS, participant/host policies, and supporting indexes. These are schema foundations only; no media transport or call UI is active yet.
 
 ### Duet/stitch limitation
 
@@ -20,7 +21,7 @@ The current response recorder saves a separate response video with attribution. 
 A true lens system needs real-time face landmark tracking, a GPU/rendering pipeline, effect assets, device-specific performance tuning, and camera privacy controls. Basic stickers or static overlays are not AR face lenses. Do not expose a fake lens toggle as a working feature.
 
 ### Voice/video calls and live streaming
-Recommended transport: LiveKit React Native SDK with a server-issued, short-lived room token. A backend token issuer must authenticate every user and authorize conversation membership or live-room host/viewer roles. Never place LiveKit API secrets in the mobile app. The project currently has no configured LiveKit server URL/API credentials or deployed token issuer. Cloud media relay or self-hosting needs infrastructure and may incur cost; no paid service has been enabled.
+Recommended transport: LiveKit React Native SDK with a server-issued, short-lived room token. A backend token issuer must authenticate every user and authorize conversation membership or live-room host/viewer roles. Never place LiveKit API secrets in the mobile app. The project currently has no configured LiveKit server URL/API credentials or deployed token issuer. Call-session and live-room tables are now present with RLS, but no client can obtain a media token and the tables do not carry media. Cloud media relay or self-hosting needs infrastructure and may incur cost; no paid service has been enabled.
 
 ### End-to-end encrypted messaging
 Current FLUIXX chat is not E2EE. A safe implementation requires a reviewed protocol (for example, Matrix Olm/Megolm or MLS), per-device identity keys, authenticated key exchange, device verification, key rotation/recovery, encrypted attachments, and migration away from plaintext message bodies. Push notifications must not leak plaintext. Do not roll custom cryptography or display an E2EE badge until independently reviewed and tested.
@@ -38,7 +39,7 @@ No AI provider key or on-device model is configured. Keep AI optional and privac
 
 ### Supabase audit snapshot (2026-12-05)
 - Security advisor: the previously reported public SECURITY DEFINER function exposure warnings had been removed. Remaining warning: Auth leaked-password protection is disabled; enable it in Supabase Auth settings.
-- Performance advisor before remediation found 13 unindexed foreign keys and three RLS initialization-plan warnings. The migration in this branch adds those indexes, rewrites the flagged moderator predicates, and combines overlapping report SELECT policies.
+- Performance advisor before remediation found 13 unindexed foreign keys and three RLS initialization-plan warnings. The migration in this branch adds those indexes, rewrites the flagged moderator predicates, and combines overlapping report SELECT policies. Call/live-room foundation tables were added with RLS; a follow-up policy migration removed duplicate INSERT policies and indexed the call conversation foreign key.
 - Follow-up advisor: the unindexed-FK and RLS-initplan warnings were cleared. Remaining INFO notices are unused indexes; this is expected on an almost-empty project and should be reassessed after representative traffic exists.
 
 ### Required before public release
