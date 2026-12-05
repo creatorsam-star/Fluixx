@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
+import { VideoEditor } from "@dahab-tech/react-native-media-editor/videoEditor";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { createMyMediaUrl, deleteMyMedia, listMyMedia, uploadUserMedia, type UserMedia } from "../lib/media";
 import { supabase } from "../lib/supabase";
@@ -15,6 +16,7 @@ export default function CreateScreen() {
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<MediaRow[]>([]);
   const [signedIn, setSignedIn] = useState(false);
+  const [editingVideo, setEditingVideo] = useState<{ uri: string; caption: string; fileName?: string } | null>(null);
 
   const loadMedia = useCallback(async () => {
     setLoading(true);
@@ -53,23 +55,55 @@ export default function CreateScreen() {
         : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images", "videos"], quality: 0.85, videoMaxDuration: 60 });
       if (result.canceled || !result.assets?.length) return;
       const asset = result.assets[0];
-      const mimeType = asset.mimeType ?? (asset.type === "video" ? "video/mp4" : "image/jpeg");
+      if (asset.type === "video") {
+        setEditingVideo({ uri: asset.uri, caption, fileName: asset.fileName ?? undefined });
+        return;
+      }
+      const mimeType = asset.mimeType ?? "image/jpeg";
       const fileSizeBytes = asset.fileSize ?? (await (await fetch(asset.uri)).blob()).size;
       setBusy(true);
-      await uploadUserMedia({
-        uri: asset.uri,
-        mimeType,
-        fileSizeBytes,
-        mediaType: asset.type === "video" ? "video" : "image",
-        caption,
-        fileName: asset.fileName ?? undefined,
-      });
+      await uploadUserMedia({ uri: asset.uri, mimeType, fileSizeBytes, mediaType: "image", caption, fileName: asset.fileName ?? undefined });
       setCaption("");
-      Alert.alert("Upload complete", "Your media is saved privately in your FLUIXX account.");
+      Alert.alert("Upload complete", "Your photo is saved privately in your FLUIXX account.");
       await loadMedia();
     } catch (error) {
       Alert.alert("Upload failed", error instanceof Error ? error.message : "Please try another file.");
     } finally { setBusy(false); }
+  }
+
+  function openVideoEditor(item: MediaRow) {
+    if (!item.signedUrl) {
+      Alert.alert("Video unavailable", "This video could not be opened. Refresh your library and try again.");
+      return;
+    }
+    setEditingVideo({ uri: item.signedUrl, caption: item.caption ?? "", fileName: item.storage_path.split("/").pop() });
+  }
+
+  async function exportEditedVideo(result: { uri: string; durationMs: number }) {
+    if (!editingVideo) return;
+    setBusy(true);
+    try {
+      const response = await fetch(result.uri);
+      if (!response.ok) throw new Error("The edited video could not be read.");
+      const blob = await response.blob();
+      const mimeType = blob.type?.startsWith("video/") ? blob.type : "video/mp4";
+      await uploadUserMedia({
+        uri: result.uri,
+        mimeType,
+        fileSizeBytes: blob.size,
+        mediaType: "video",
+        caption: editingVideo.caption,
+        fileName: editingVideo.fileName?.replace(/\\.[^.]+$/, "-edited.mp4") ?? "fluixx-edited.mp4",
+      });
+      setEditingVideo(null);
+      setCaption("");
+      Alert.alert("Video saved", "Your edited video has been added to your private FLUIXX media library. You can now publish it.");
+      await loadMedia();
+    } catch (error) {
+      Alert.alert("Export failed", error instanceof Error ? error.message : "Please try exporting again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function confirmDelete(item: UserMedia) {
@@ -102,7 +136,7 @@ export default function CreateScreen() {
       </View>
       {!signedIn && <Text style={s.hint}>Sign in from the Profile tab to upload and view your private media.</Text>}
       {loading ? <ActivityIndicator color="#A78BFA" style={{ marginTop: 25 }} /> :
-        items.length === 0 ? <View style={s.empty}><Text style={s.emptyTitle}>Your library is empty</Text><Text style={s.hint}>Your uploaded photos and videos will appear here. Photos can be cropped before upload; video trimming and multi-clip editing are not available yet.</Text></View> :
+        items.length === 0 ? <View style={s.empty}><Text style={s.emptyTitle}>Your library is empty</Text><Text style={s.hint}>Your uploaded photos and videos will appear here. Select a video to trim, crop, add filters, text, stickers, adjust speed and choose a cover before saving.</Text></View> :
         items.map(item => (
           <View key={item.id} style={s.mediaCard}>
             {item.media_type === "image" && item.signedUrl
@@ -112,6 +146,7 @@ export default function CreateScreen() {
               <Text style={s.mediaCaption}>{item.caption || (item.media_type === "video" ? "Video upload" : "Photo upload")}</Text>
               <Text style={s.hint}>{new Date(item.created_at).toLocaleDateString()} · {(item.file_size_bytes / (1024 * 1024)).toFixed(1)} MB</Text>
               <View style={s.publishRow}>
+                {item.media_type === "video" && <Pressable onPress={() => openVideoEditor(item)}><Text style={s.publish}>Edit video</Text></Pressable>}
                 <Pressable onPress={() => Alert.alert("Publish post", "Who should see this post?", [
                   { text: "Public", onPress: async () => { try { await publishPost(item.storage_path, item.media_type, item.caption, "public", remixOf ?? null); Alert.alert("Published", "Your post is now on the feed."); } catch (error) { Alert.alert("Publish failed", error instanceof Error ? error.message : "Try again."); } } },
                   { text: "Followers", onPress: async () => { try { await publishPost(item.storage_path, item.media_type, item.caption, "followers", remixOf ?? null); Alert.alert("Published", "Your followers can see this post."); } catch (error) { Alert.alert("Publish failed", error instanceof Error ? error.message : "Try again."); } } },
@@ -133,7 +168,7 @@ export default function CreateScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const s = StyleSheet.create({\n  editorScreen:{flex:1,backgroundColor:"#080B14"},editorBusy:{position:"absolute",left:0,right:0,bottom:30,alignItems:"center",gap:8,backgroundColor:"#111827",padding:14},
   screen: { flex: 1, backgroundColor: "#080B14" },
   content: { padding: 22, paddingTop: 34, paddingBottom: 40 },
   title: { color: "white", fontSize: 28, fontWeight: "900" },
