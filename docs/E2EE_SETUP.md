@@ -8,23 +8,28 @@ Create an OpenE2EE Relay project and its Sandbox environment. Select **Custom to
 
 Keep the Sandbox connection URL and publishable key from the Relay Console.
 
-## 2. Generate a signing key pair
+## 2. Configure the FLUIXX signing key
 
-Run:
-
-```sh
-node scripts/generate-e2ee-relay-key.mjs
-```
-
-The script creates `e2ee-relay-private.jwk.json` locally and prints the public JWK. The private file is ignored by Git. Never commit it, paste it into app code, or share it in chat.
+FLUIXX has already generated a P-256 ES256 signing pair. The private JWK is stored in Supabase Vault and is read only by the service-role-only configuration function. It is not committed to GitHub or shipped in the app.
 
 In the Relay Console, configure:
-- Issuer: `https://<your-supabase-project-ref>.supabase.co/functions/v1/signal-relay-identity`
+- Issuer: `https://vgvgszpcptmfziwnmlye.supabase.co/functions/v1/signal-relay-identity`
 - Audience: `fluixx-signal-relay-sandbox`
 - Subject claim: `sub`
-- Signing key: the public JWK printed by the script
+- Signing key ID: `fluixx-e2ee-sandbox-2026-01`
+- Public signing JWK:
 
-Use the same issuer, audience, and key ID in Supabase secrets.
+```json
+{
+  "kty": "EC",
+  "crv": "P-256",
+  "x": "sqdA_vk4lCy9mlijhEBxTu13U9sW4IBDbxH6GZxh6iU",
+  "y": "4OBD3GsIxgHhzwCOVa7N_gs0ZVwXwBGV-juofxt7mcE",
+  "kid": "fluixx-e2ee-sandbox-2026-01"
+}
+```
+
+The public key is safe to share with the Relay Console. Never request or export the private key.
 
 ## 3. Configure Supabase Edge Function secrets
 
