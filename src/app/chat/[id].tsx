@@ -55,6 +55,7 @@ export default function ChatScreen() {
         setPeerRelayId("");
         const { data: members, error: memberError } = await supabase.from("conversation_members").select("user_id").eq("conversation_id", id);
         if (memberError) throw memberError;
+        if ((members ?? []).length !== 2) throw new Error("End-to-end encryption is currently available only in direct one-to-one chats. Group chat sending remains blocked; no plaintext fallback is allowed.");
         const peer = (members ?? []).find(row => row.user_id !== user.id);
         if (!peer) throw new Error("A direct-message recipient was not found.");
         const peerId = await getE2EEPeerRelayId(peer.user_id);
