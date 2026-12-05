@@ -13,16 +13,8 @@ Deno.serve(async (req: Request) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  const privateJwkJson = Deno.env.get("E2EE_RELAY_PRIVATE_JWK");
-  const kid = Deno.env.get("E2EE_RELAY_KID");
-  const issuer = Deno.env.get("E2EE_RELAY_ISSUER");
-  const audience = Deno.env.get("E2EE_RELAY_AUDIENCE");
-  const publishableKey = Deno.env.get("E2EE_RELAY_PUBLISHABLE_KEY");
-  const environment = Deno.env.get("E2EE_RELAY_ENVIRONMENT");
-  if (!supabaseUrl || !anonKey || !privateJwkJson || !kid || !issuer || !audience || !publishableKey ||
-      (environment !== "sandbox" && environment !== "production")) {
-    return json({ error: "The E2EE identity service is not configured." }, 503);
-  }
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !anonKey || !serviceKey) return json({ error: "The E2EE identity service is not configured." }, 503);
 
   const auth = createClient(supabaseUrl, anonKey, {
     global: { headers: { Authorization: `Bearer ${token}` } },
@@ -33,10 +25,20 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Your FLUIXX session is invalid. Sign in again." }, 401);
   }
 
+  const admin = createClient(supabaseUrl, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: config, error: configError } = await admin.rpc("get_e2ee_relay_config");
+  if (configError || !config || !config.privateJwk || !config.kid || !config.issuer ||
+      !config.audience || !config.publishableKey || !config.relayUrl ||
+      (config.environment !== "sandbox" && config.environment !== "production")) {
+    return json({ error: "The E2EE Relay is not configured yet." }, 503);
+  }
+
   const request = await req.json().catch(() => null);
   if (!request || typeof request !== "object" ||
-      request.environment !== environment ||
-      request.publishableKey !== publishableKey ||
+      request.environment !== config.environment ||
+      request.publishableKey !== config.publishableKey ||
       !["register", "refresh", "recover"].includes(request.purpose) ||
       (request.assurance !== undefined && request.assurance !== "normal") ||
       request.migration !== undefined) {
@@ -44,7 +46,7 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const privateJwk = JSON.parse(privateJwkJson);
+    const privateJwk = config.privateJwk;
     if (privateJwk.kty !== "EC" || privateJwk.crv !== "P-256" || typeof privateJwk.d !== "string") {
       return json({ error: "The E2EE signing key is invalid." }, 500);
     }
@@ -55,9 +57,9 @@ Deno.serve(async (req: Request) => {
       purpose: request.purpose,
       assurance: "normal",
     })
-      .setProtectedHeader({ alg: "ES256", typ: "JWT", kid })
-      .setIssuer(issuer)
-      .setAudience(audience)
+      .setProtectedHeader({ alg: "ES256", typ: "JWT", kid: config.kid })
+      .setIssuer(config.issuer)
+      .setAudience(config.audience)
       .setSubject(data.user.id)
       .setIssuedAt(now)
       .setNotBefore(now)
