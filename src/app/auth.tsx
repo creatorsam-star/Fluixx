@@ -1,4 +1,5 @@
 import { useState } from "react";
+import * as Linking from "expo-linking";
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import { supabase } from "../lib/supabase";
@@ -21,7 +22,7 @@ export default function AuthScreen() {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim().toLowerCase(),
           password,
-          options: { data: { display_name: displayName.trim() } },
+          options: { data: { display_name: displayName.trim() }, emailRedirectTo: Linking.createURL("auth-callback") },
         });
         if (error) throw error;
         if (data.session) router.replace("/profile");
@@ -48,7 +49,7 @@ export default function AuthScreen() {
     }
     setBusy(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase());
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: Linking.createURL("auth-callback") });
       if (error) throw error;
       Alert.alert("Password reset requested", "If the address belongs to an account, Supabase will send password-reset instructions.");
     } catch (error) {
