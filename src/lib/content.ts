@@ -192,7 +192,7 @@ export async function getCreatorSettings() {
   return data;
 }
 
-export async function recordFeedEvent(postId: string, eventType: "watch" | "share" | "not_interested" | "complete", watchMs = 0) {
+export async function recordFeedEvent(postId: string, eventType: "watch" | "share" | "like" | "comment" | "not_interested" | "complete", watchMs = 0) {
   const userId = await currentUserId();
   const { error } = await supabase.from("feed_events").insert({
     user_id: userId, post_id: postId, event_type: eventType,
