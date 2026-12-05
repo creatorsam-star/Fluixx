@@ -410,7 +410,10 @@ export async function deleteE2EEText(conversationId: string, peerRelayUserId: st
 
 const noOpE2EEListener = (_conversationId: string) => undefined;
 
-export async function joinE2EEAccount(onLinkCode: (code: string) => void) {
+export async function joinE2EEAccount(
+  onLinkCode: (code: string) => void,
+  confirmAccount: (account: { accountAddress: string }) => boolean | Promise<boolean>,
+) {
   if (!relayUrl) throw new Error("E2EE Relay URL is not configured.");
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user) throw error ?? new Error("Sign in to FLUIXX before linking this device.");
@@ -424,7 +427,7 @@ export async function joinE2EEAccount(onLinkCode: (code: string) => void) {
       relayUrl,
       onLinkCode,
       deviceName: "FLUIXX mobile",
-      confirmAccount: async () => true,
+      confirmAccount,
     },
   });
   const client = joined.client;
