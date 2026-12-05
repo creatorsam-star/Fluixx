@@ -47,7 +47,9 @@
     "livekit-client": "2.26.2",
     "@rbayuokt/expo-face-vision": "0.1.1",
     "react-native-executorch": "0.11.1",
-    "react-native-blob-util": "^0.24.11"
+    "react-native-blob-util": "^0.24.11",
+    "react-native-media-toolkit": "2.4.4",
+    "react-native-nitro-modules": "^0.35.5"
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
