@@ -21,6 +21,8 @@ export type ChatMessage = {
   media_path?: string | null;
   media_url?: string | null;
   created_at: string;
+  edited_at?: string | null;
+  deleted_at?: string | null;
   readByRecipient?: boolean;
 };
 
@@ -114,7 +116,7 @@ export async function listMessages(conversationId: string): Promise<ChatMessage[
   const user = await requireUser();
   const { data, error } = await supabase
     .from("messages")
-    .select("id, conversation_id, sender_id, message_type, body, media_path, created_at")
+    .select("id, conversation_id, sender_id, message_type, body, media_path, created_at, edited_at, deleted_at")
     .eq("conversation_id", conversationId)
     .is("deleted_at", null)
     // Fetch the newest page so active conversations do not open at their oldest messages.
@@ -205,4 +207,25 @@ export async function sendMediaMessage(conversationId: string, uri: string, mime
     throw error;
   }
   await supabase.functions.invoke("send-chat-push", { body: { message_id: data.id } }).catch(() => undefined);
+}
+
+export async function editTextMessage(messageId: string, body: string): Promise<void> {
+  await requireUser();
+  const text = body.trim();
+  if (!text) throw new Error("A message cannot be empty.");
+  if (text.length > 5000) throw new Error("Messages must be 5,000 characters or fewer.");
+  const { error } = await supabase.from("messages")
+    .update({ body: text })
+    .eq("id", messageId)
+    .is("deleted_at", null);
+  if (error) throw error;
+}
+
+export async function deleteTextMessage(messageId: string): Promise<void> {
+  await requireUser();
+  const { error } = await supabase.from("messages")
+    .update({ body: null, deleted_at: new Date().toISOString() })
+    .eq("id", messageId)
+    .is("deleted_at", null);
+  if (error) throw error;
 }
