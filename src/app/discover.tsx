@@ -27,20 +27,24 @@ export default function DiscoverScreen() {
     } finally { setBusy(false); }
   }
 
+  async function submitReport(profile: Result, reason: UserReportReason) {
+    try {
+      await reportUser(profile.id, reason);
+      Alert.alert("Report submitted", "Thank you. Your report has been recorded for moderation review.");
+    } catch (error) {
+      Alert.alert("Could not submit report", error instanceof Error ? error.message : "Please try again.");
+    }
+  }
+
   function report(profile: Result) {
-    const reasons: Array<{label:string; value:UserReportReason}> = [
-      {label:"Spam",value:"spam"},
-      {label:"Harassment or bullying",value:"harassment"},
-      {label:"Impersonation",value:"impersonation"},
-      {label:"Inappropriate content",value:"inappropriate_content"},
-      {label:"Other",value:"other"},
-    ];
-    Alert.alert("Report @" + profile.username, "Choose the reason for this report.", [
-      ...reasons.map(reason => ({text:reason.label,onPress:async () => {
-        try { await reportUser(profile.id,reason.value); Alert.alert("Report submitted","Thank you. Your report has been recorded for moderation review."); }
-        catch (error) { Alert.alert("Could not submit report",error instanceof Error ? error.message : "Please try again."); }
-      }})),
-      {text:"Cancel",style:"cancel"},
+    Alert.alert("Report @" + profile.username, "Choose a reason for this report.", [
+      { text: "Spam", onPress: () => void submitReport(profile, "spam") },
+      { text: "Harassment", onPress: () => void submitReport(profile, "harassment") },
+      { text: "More reasons", onPress: () => Alert.alert("More report reasons", "Choose a reason.", [
+        { text: "Impersonation", onPress: () => void submitReport(profile, "impersonation") },
+        { text: "Inappropriate content", onPress: () => void submitReport(profile, "inappropriate_content") },
+        { text: "Other", onPress: () => void submitReport(profile, "other") },
+      ]) },
     ]);
   }
 
