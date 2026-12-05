@@ -41,11 +41,11 @@ async function signedMedia(path: string) {
   return data.signedUrl;
 }
 
-export async function publishPost(mediaPath: string, mediaType: "image" | "video", caption: string, visibility: "public" | "followers") {
+export async function publishPost(mediaPath: string, mediaType: "image" | "video", caption: string, visibility: "public" | "followers", remixOf?: string | null) {
   const userId = await currentUserId();
   const { data, error } = await supabase.from("posts").insert({
     author_id: userId, media_path: mediaPath, media_type: mediaType,
-    caption: caption.trim().slice(0, 2200), visibility,
+    caption: caption.trim().slice(0, 2200), visibility, remix_of: remixOf ?? null,
   }).select("id").single();
   if (error) throw error;
   return data.id as string;
