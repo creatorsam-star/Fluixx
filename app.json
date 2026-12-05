@@ -13,18 +13,20 @@
     },
     "android": {
       "package": "com.fluixx.social",
-      "adaptiveIcon": {
-        "backgroundColor": "#080B14"
-      }
+      "adaptiveIcon": { "backgroundColor": "#080B14" }
     },
-    "web": {
-      "bundler": "metro"
-    },
+    "web": { "bundler": "metro" },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "FLUIXX needs photo access so you can choose media to share.",
+          "cameraPermission": "FLUIXX uses the camera when you choose to take a photo.",
+          "microphonePermission": false
+        }
+      ]
     ],
-    "experiments": {
-      "typedRoutes": true
-    }
+    "experiments": { "typedRoutes": true }
   }
 }
