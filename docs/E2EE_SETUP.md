@@ -13,7 +13,7 @@ Keep the Sandbox connection URL and publishable key from the Relay Console.
 FLUIXX has already generated a P-256 ES256 signing pair. The private JWK is stored in Supabase Vault and is read only by the service-role-only configuration function. It is not committed to GitHub or shipped in the app.
 
 In the Relay Console, configure:
-- Issuer: `https://vgvgszpcptmfziwnmlye.supabase.co/functions/v1/signal-relay-identity`
+- Issuer: `https://<your-supabase-project-ref>.supabase.co/functions/v1/signal-relay-identity`
 - Audience: `fluixx-signal-relay-sandbox`
 - Subject claim: `sub`
 - Signing key ID: `fluixx-e2ee-sandbox-2026-01`
