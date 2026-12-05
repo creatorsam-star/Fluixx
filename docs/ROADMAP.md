@@ -40,12 +40,14 @@ FLUIXX is being built Android-first with a **$0 startup budget**. Free-tier serv
 - Advanced appeals, account suspension/content-takedown workflows and full anti-spam monitoring are later hardening tasks.
 - See [Stage 7](STAGE_7_SAFETY_RELIABILITY.md) and [staff setup](STAFF_SETUP.md).
 
-## Stage 8 — Premium and advanced features — NOT STARTED
-- Subscription entitlements and launch promotions.
-- AI features only after cost/privacy/quota review.
-- Message Rescue only for the user's own content lawfully retained by FLUIXX.
-- Screenshot alerts and call recording consent are best-effort and OS-limited.
-- Calls, maps and livestreaming require separate feasibility and cost work.
+## Stage 8 — Premium foundation — CORE ENTITLEMENTS IMPLEMENTED; BILLING NOT ACTIVE
+- Secure Premium entitlement table with owner-only reads and no client-side entitlement writes.
+- Server-side launch reward claim: first 5 eligible accounts receive lifetime Premium; next 10 receive one month. Claims are serialized to prevent concurrent over-awards.
+- Eligibility requires verified email, completed username/display name and a meaningful social action. One claim per account.
+- Premium screen shows current entitlement and launch offer; planned price is US$2/month, but no payment gateway or paid subscription has been enabled.
+- Promotion remains closed until the project owner configures the launch window in the private database config.
+- AI features only after cost/privacy/quota review. Message Rescue only for the user's own content lawfully retained by FLUIXX. Screenshot alerts are best-effort and OS-limited. Calls, maps and livestreaming need separate feasibility and cost work.
+- See [Stage 8](STAGE_8_PREMIUM.md) and [launch setup](PREMIUM_LAUNCH_SETUP.md).
 
 ## Stage 9 — Release readiness — NOT STARTED
 - Closed Android testing, privacy policy, terms, community guidelines, support process, store listing and cost monitoring.
