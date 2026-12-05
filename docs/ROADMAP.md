@@ -34,15 +34,17 @@ This roadmap is designed around a **$0 startup budget**. Free tiers are for deve
 - Likes, comments, replies, saves, shares, reposts and notifications remain outstanding.
 - See [Stage 4 Social Graph](STAGE_4_SOCIAL.md).
 
-## Stage 5 — Feed, Stories and creator tools
+## Stage 5 — Messaging foundation — TEXT CHAT IMPLEMENTED; TESTING PENDING
+- Conversation, participant and message tables created with RLS and indexes.
+- Direct chat creation, username search from Inbox, text message send/list UI and five-second refresh polling added.
+- Block relationships are checked by private database helpers when participants are added and messages are sent.
+- No end-to-end encryption, attachments, voice notes, read receipts, typing indicators, push notifications or realtime subscription yet.
+- Android and cross-account authorization tests remain outstanding.
+
+## Stage 6 — Feed, Stories and creator tools
 - Public feed with pagination and visibility rules.
 - Stories, private stories and highlights.
 - Editing tools, sounds, playlists, discovery and creator analytics.
-
-## Stage 6 — Messaging
-- Direct and group text chat.
-- Voice notes with permissions, limits and retention controls.
-- Read receipts and typing indicators with privacy settings.
 
 ## Stage 7 — Safety and reliability
 - Moderation dashboard, reporting and appeals.
