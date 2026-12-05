@@ -117,8 +117,9 @@ export default function CreateScreen() {
                   { text: "Followers", onPress: async () => { try { await publishPost(item.storage_path, item.media_type, item.caption, "followers", remixOf ?? null); Alert.alert("Published", "Your followers can see this post."); } catch (error) { Alert.alert("Publish failed", error instanceof Error ? error.message : "Try again."); } } },
                   { text: "Cancel", style: "cancel" }
                 ])}><Text style={s.publish}>Post</Text></Pressable>
-                <Pressable onPress={() => Alert.alert("Share Story", "Share this to your followers for 24 hours?", [
-                  { text: "Share Story", onPress: async () => { try { await publishStory(item.storage_path, item.media_type, item.caption, "followers"); Alert.alert("Story shared", "Your Story expires after 24 hours."); } catch (error) { Alert.alert("Story failed", error instanceof Error ? error.message : "Try again."); } } },
+                <Pressable onPress={() => Alert.alert("Share Story", "Choose who can view this 24-hour Story.", [
+                  { text: "Followers", onPress: async () => { try { await publishStory(item.storage_path, item.media_type, item.caption, "followers"); Alert.alert("Story shared", "Your Story expires after 24 hours."); } catch (error) { Alert.alert("Story failed", error instanceof Error ? error.message : "Try again."); } } },
+                  { text: "Close Friends", onPress: async () => { try { await publishStory(item.storage_path, item.media_type, item.caption, "close_friends"); Alert.alert("Close Friends Story shared", "Only people on your Close Friends list can view it."); } catch (error) { Alert.alert("Story failed", error instanceof Error ? error.message : "Add people to your Close Friends list first."); } } },
                   { text: "Cancel", style: "cancel" }
                 ])}><Text style={s.publish}>Story</Text></Pressable>
                 <Pressable onPress={() => confirmDelete(item)}><Text style={s.delete}>Delete</Text></Pressable>
