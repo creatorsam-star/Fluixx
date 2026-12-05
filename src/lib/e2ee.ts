@@ -130,7 +130,22 @@ async function acceptIncoming(message: {
   timestamp: number;
 }) {
   const wire = parseWire(message.content);
-  if (!wire) return;
+  if (!wire || !activeAppUserId || !message.senderId) return;
+
+  // Relay authentication proves who sent the ciphertext, but the app must
+  // independently bind that Relay identity to a member of this FLUIXX chat.
+  const { data: senderAccount, error: senderError } = await supabase
+    .from("e2ee_accounts").select("user_id").eq("relay_user_id", message.senderId).maybeSingle();
+  if (senderError || !senderAccount?.user_id || senderAccount.user_id === activeAppUserId) return;
+  const { data: conversation, error: conversationError } = await supabase
+    .from("conversations").select("kind").eq("id", wire.conversationId).maybeSingle();
+  if (conversationError || conversation?.kind !== "direct") return;
+  const { data: members, error: membersError } = await supabase
+    .from("conversation_members").select("user_id").eq("conversation_id", wire.conversationId)
+    .in("user_id", [activeAppUserId, senderAccount.user_id]);
+  const memberIds = new Set((members ?? []).map(row => row.user_id));
+  if (membersError || memberIds.size !== 2 || !memberIds.has(activeAppUserId) || !memberIds.has(senderAccount.user_id)) return;
+
   const db = await openEncryptedHistory();
   if (wire.kind === "text" || wire.kind === "attachment") {
     await db.runAsync(
