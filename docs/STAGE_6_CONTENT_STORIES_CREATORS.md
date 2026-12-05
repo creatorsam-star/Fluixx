@@ -10,11 +10,11 @@ The FLUIXX Supabase project now has:
 - `creator_settings`: creator mode, category and optional website.
 - `notifications`: recipient-private in-app notification records; clients cannot insert their own notifications.
 
-RLS is enabled on all seven tables. Post/story read policies consider audience and block relationships. Private media remains in the existing private Storage bucket; these rows do not make media public. A trusted media-serving path must check the same audience rules before issuing short-lived signed URLs.
+RLS is enabled on all seven tables. Post/story policies enforce public-vs-private profile rules, accepted-follower access, expiry and block relationships. `close_friends` is a reserved audience value, not a working feature yet; until a close-friends list is implemented, it is not visible to other users. Private media remains in the existing private Storage bucket; these rows do not make media public. A trusted media-serving path must check the same audience rules before issuing short-lived signed URLs.
 
 ## Messaging progress
 - Existing text-message UI and database are in place.
-- The `messages` table is now included in the `supabase_realtime` publication.
+- The `messages` table is included in the `supabase_realtime` publication.
 - The app still needs a per-conversation realtime subscription and reconnect/fallback handling before realtime messaging can be marked complete.
 - The existing `messages.message_type` supports `voice`, `image`, and `video`, but upload/playback UI and safe attachment authorization are not complete.
 
