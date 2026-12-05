@@ -96,7 +96,7 @@ export default function RemixRecordingScreen() {
   }
 
   if (loading || !sourceUrl) {
-    return <View style={styles.center}><Stack.Screen options={{ title: isStitch ? "Stitch" : "Duet" }} /><ActivityIndicator color="#A78BFA" /><Text style={styles.muted}>Loading original video…</Text></View>;
+    return <View style={styles.center}><ActivityIndicator color="#A78BFA" /><Text style={styles.muted}>Loading original video…</Text></View>;
   }
 
   return (
