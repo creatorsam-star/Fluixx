@@ -4,6 +4,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect } from "expo-router";
 import { createMyMediaUrl, deleteMyMedia, listMyMedia, uploadUserMedia, type UserMedia } from "../lib/media";
 import { supabase } from "../lib/supabase";
+import { publishPost, publishStory } from "../lib/content";
 
 type MediaRow = UserMedia & { signedUrl?: string };
 
@@ -109,7 +110,18 @@ export default function CreateScreen() {
             <View style={s.mediaInfo}>
               <Text style={s.mediaCaption}>{item.caption || (item.media_type === "video" ? "Video upload" : "Photo upload")}</Text>
               <Text style={s.hint}>{new Date(item.created_at).toLocaleDateString()} · {(item.file_size_bytes / (1024 * 1024)).toFixed(1)} MB</Text>
-              <Pressable onPress={() => confirmDelete(item)}><Text style={s.delete}>Delete media</Text></Pressable>
+              <View style={s.publishRow}>
+                <Pressable onPress={() => Alert.alert("Publish post", "Who should see this post?", [
+                  { text: "Public", onPress: async () => { try { await publishPost(item.storage_path, item.media_type, item.caption, "public"); Alert.alert("Published", "Your post is now on the feed."); } catch (error) { Alert.alert("Publish failed", error instanceof Error ? error.message : "Try again."); } } },
+                  { text: "Followers", onPress: async () => { try { await publishPost(item.storage_path, item.media_type, item.caption, "followers"); Alert.alert("Published", "Your followers can see this post."); } catch (error) { Alert.alert("Publish failed", error instanceof Error ? error.message : "Try again."); } } },
+                  { text: "Cancel", style: "cancel" }
+                ])}><Text style={s.publish}>Post</Text></Pressable>
+                <Pressable onPress={() => Alert.alert("Share Story", "Share this to your followers for 24 hours?", [
+                  { text: "Share Story", onPress: async () => { try { await publishStory(item.storage_path, item.media_type, item.caption, "followers"); Alert.alert("Story shared", "Your Story expires after 24 hours."); } catch (error) { Alert.alert("Story failed", error instanceof Error ? error.message : "Try again."); } } },
+                  { text: "Cancel", style: "cancel" }
+                ])}><Text style={s.publish}>Story</Text></Pressable>
+                <Pressable onPress={() => confirmDelete(item)}><Text style={s.delete}>Delete</Text></Pressable>
+              </View>
             </View>
           </View>
         ))
@@ -143,6 +155,8 @@ const s = StyleSheet.create({
   videoLabel: { color: "#D4CCF7", fontSize: 9, fontWeight: "900", marginTop: 4 },
   mediaInfo: { flex: 1, justifyContent: "center" },
   mediaCaption: { color: "white", fontSize: 13, fontWeight: "700" },
-  delete: { color: "#FCA5A5", fontSize: 11, fontWeight: "700", marginTop: 9 },
+  delete: { color: "#FCA5A5", fontSize: 11, fontWeight: "700" },
+  publishRow: { flexDirection: "row", alignItems: "center", gap: 14, marginTop: 10 },
+  publish: { color: "#B9A8FF", fontSize: 11, fontWeight: "800" },
   footer: { color: "#69748D", fontSize: 10, lineHeight: 16, marginTop: 24, textAlign: "center" },
 });
