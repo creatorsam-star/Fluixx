@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Alert, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Image, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { addPostComment, listPostComments, loadFeed, loadStories, recordStoryView, togglePostLike, type FeedPost, type StoryItem } from "../lib/content";
 
@@ -12,6 +12,7 @@ export default function HomeScreen() {
   const [comments, setComments] = useState<any[]>([]);
   const [commentDraft, setCommentDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [selectedStory, setSelectedStory] = useState<StoryItem | null>(null);
 
   const refresh = useCallback(async (pull = false) => {
     pull ? setRefreshing(true) : setLoading(true);
@@ -54,7 +55,7 @@ export default function HomeScreen() {
   async function viewStory(story: StoryItem) {
     try { await recordStoryView(story.id); }
     catch { /* view record is best effort */ }
-    Alert.alert(story.author?.display_name ?? "FLUIXX Story", story.caption || "Story opened. Full-screen story playback is coming next.");
+    setSelectedStory(story);
   }
 
   return (
