@@ -87,7 +87,10 @@ export async function uploadUserMedia(input: MediaUploadInput): Promise<UserMedi
     .single();
 
   if (recordError) {
-    await supabase.storage.from(BUCKET).remove([path]);
+    const { error: cleanupError } = await supabase.storage.from(BUCKET).remove([path]);
+    if (cleanupError) {
+      throw new Error(`Media metadata could not be saved, and storage cleanup also failed. The uploaded file may remain in your private storage. Please retry or contact support. Original error: ${recordError.message}`);
+    }
     throw recordError;
   }
   return data as UserMedia;
