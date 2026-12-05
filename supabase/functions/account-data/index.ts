@@ -116,7 +116,7 @@ Deno.serve(async (req: Request) => {
       const files: string[] = [];
       let offset = 0;
       while (true) {
-        const listed = await bucket.list(folder, { limit: 500, offset });
+        const listed = await bucket.list(folder, { limit: 500, offset, sortBy: { column: "name", order: "asc" } });
         if (listed.error) throw new Error("Could not enumerate stored media.");
         const entries = listed.data ?? [];
         for (const entry of entries) {
@@ -136,9 +136,18 @@ Deno.serve(async (req: Request) => {
     } catch {
       return json({ error: "Could not prepare all stored media for deletion. No account deletion was performed." }, 500);
     }
+    let removedCount = 0;
     for (let start = 0; start < storedPaths.length; start += 100) {
-      const removed = await bucket.remove(storedPaths.slice(start, start + 100));
-      if (removed.error) return json({ error: "Could not remove all stored media. No account deletion was performed." }, 500);
+      const batch = storedPaths.slice(start, start + 100);
+      const removed = await bucket.remove(batch);
+      if (removed.error) {
+        return json({
+          error: "Media deletion stopped before account deletion. Some files may already have been removed; retry account deletion or contact support.",
+          media_files_removed: removedCount,
+          media_files_found: storedPaths.length,
+        }, 500);
+      }
+      removedCount += batch.length;
     }
     const { error: deleteError } = await admin.auth.admin.deleteUser(user.id, false);
     if (deleteError) return json({ error: "Your media was removed, but account deletion did not complete. Contact FLUIXX support before retrying." }, 500);
