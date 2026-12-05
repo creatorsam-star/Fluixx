@@ -7,9 +7,16 @@ import { supabase } from "../../../lib/supabase";
 
 type TokenPayload = { token: string; server_url: string; room: string; can_publish: boolean; expires_in: number };
 
-function RoomControls({ room, canPublish, videoEnabled }: { room: Room; canPublish: boolean; videoEnabled: boolean }) {
+function RoomControls({ room, canPublish, videoEnabled, resourceType, resourceId }: { room: Room; canPublish: boolean; videoEnabled: boolean; resourceType: string; resourceId: string }) {
   const [mic, setMic] = useState(canPublish);
   const [camera, setCamera] = useState(videoEnabled && canPublish);
+  async function leave() {
+    try {
+      await room.disconnect();
+      if (resourceType === "call") await supabase.from("call_sessions").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",resourceId).in("status",["ringing","accepted"]);
+      else await supabase.from("live_rooms").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",resourceId).eq("status","live");
+    } finally { router.back(); }
+  }
   async function toggleMic() {
     if (!canPublish) return;
     try { await room.localParticipant.setMicrophoneEnabled(!mic); setMic(!mic); }
@@ -23,7 +30,7 @@ function RoomControls({ room, canPublish, videoEnabled }: { room: Room; canPubli
   return <View style={s.controls}>
     {canPublish && <Pressable style={s.control} onPress={() => void toggleMic()}><Text style={s.controlText}>{mic ? "Mute" : "Unmute"}</Text></Pressable>}
     {videoEnabled && canPublish && <Pressable style={s.control} onPress={() => void toggleCamera()}><Text style={s.controlText}>{camera ? "Camera off" : "Camera on"}</Text></Pressable>}
-    <Pressable style={s.end} onPress={() => router.back()}><Text style={s.controlText}>Leave</Text></Pressable>
+    <Pressable style={s.end} onPress={() => void leave()}><Text style={s.controlText}>{resourceType === "live" && canPublish ? "End live" : "Leave"}</Text></Pressable>
   </View>;
 }
 
@@ -37,13 +44,13 @@ function Participants() {
       : <View style={s.placeholder}><Text style={s.waiting}>Camera off</Text></View>}/>
 }
 
-function ConnectedRoom({ token, videoEnabled, canPublish, serverUrl }: {token:string;videoEnabled:boolean;canPublish:boolean;serverUrl:string}) {
+function ConnectedRoom({ token, videoEnabled, canPublish, serverUrl, resourceType, resourceId }: {token:string;videoEnabled:boolean;canPublish:boolean;serverUrl:string;resourceType:string;resourceId:string}) {
   const [room] = useState(() => new Room());
   useEffect(()=>{void AudioSession.startAudioSession();return()=>{void AudioSession.stopAudioSession();};},[]);
   return <LiveKitRoom room={room} serverUrl={serverUrl} token={token} connect={true} audio={canPublish} video={videoEnabled&&canPublish}
     options={{adaptiveStream:{pixelDensity:"screen"}}}>
     <Participants/>
-    <RoomControls room={room} canPublish={canPublish} videoEnabled={videoEnabled}/>
+    <RoomControls room={room} canPublish={canPublish} videoEnabled={videoEnabled} resourceType={resourceType} resourceId={resourceId}/>
   </LiveKitRoom>;
 }
 
@@ -68,7 +75,7 @@ export default function LiveKitRoomScreen() {
   return <View style={s.screen}>
     <Stack.Screen options={{title:type==="live"?"FLUIXX Live":"FLUIXX Call",headerStyle:{backgroundColor:"#080B14"},headerTintColor:"#fff"}}/>
     {!data&&!error?<ActivityIndicator color="#A78BFA" style={{flex:1}}/>:error?<View style={s.errorBox}><Text style={s.errorTitle}>Could not connect</Text><Text style={s.error}>{error}</Text><Pressable style={s.end} onPress={()=>router.back()}><Text style={s.controlText}>Go back</Text></Pressable></View>
-      :data?<ConnectedRoom token={data.token} serverUrl={data.server_url} canPublish={data.can_publish} videoEnabled={videoEnabled}/>:null}
+      :data?<ConnectedRoom token={data.token} serverUrl={data.server_url} canPublish={data.can_publish} videoEnabled={videoEnabled} resourceType={type} resourceId={id}/>:null}
   </View>;
 }
 const s=StyleSheet.create({
