@@ -7,6 +7,7 @@
 - Public accounts are followed immediately; private accounts create pending requests.
 - Only the account receiving a pending request can accept or decline it.
 - Users can unfollow through a separate authenticated database function.
+- Account blocking is available from Discover; blocking removes follow relationships in both directions and prevents new follow actions while either side has a block.
 - Discover screen supports username search and follow actions.
 - Inbox displays pending follow requests and supports accept/decline.
 
