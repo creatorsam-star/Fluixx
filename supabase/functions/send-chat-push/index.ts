@@ -45,8 +45,25 @@ Deno.serve(async (req: Request) => {
   const recipientIds = (memberships ?? []).map((m) => m.user_id).filter((id) => id !== userData.user.id);
   if (!recipientIds.length) return new Response(JSON.stringify({ sent: 0 }), { headers: cors });
 
+  // A block may be created after the message was inserted but before this
+  // best-effort push request arrives. Re-check both block directions here so
+  // a delayed notification cannot bypass a newly applied block.
+  const [outgoingBlocks, incomingBlocks] = await Promise.all([
+    admin.from("user_blocks").select("blocked_id").eq("blocker_id", userData.user.id).in("blocked_id", recipientIds),
+    admin.from("user_blocks").select("blocker_id").eq("blocked_id", userData.user.id).in("blocker_id", recipientIds),
+  ]);
+  if (outgoingBlocks.error || incomingBlocks.error) {
+    return new Response(JSON.stringify({ error: "Could not verify recipient safety settings" }), { status: 500, headers: cors });
+  }
+  const blockedIds = new Set([
+    ...(outgoingBlocks.data ?? []).map((row) => row.blocked_id),
+    ...(incomingBlocks.data ?? []).map((row) => row.blocker_id),
+  ]);
+  const safeRecipientIds = recipientIds.filter((id) => !blockedIds.has(id));
+  if (!safeRecipientIds.length) return new Response(JSON.stringify({ sent: 0, reason: "No eligible recipients" }), { headers: cors });
+
   const { data: tokens, error: tokenError } = await admin.from("device_push_tokens")
-    .select("id,expo_push_token,user_id").in("user_id", recipientIds).eq("enabled", true);
+    .select("id,expo_push_token,user_id").in("user_id", safeRecipientIds).eq("enabled", true);
   if (tokenError) return new Response(JSON.stringify({ error: "Could not load recipients" }), { status: 500, headers: cors });
 
   const valid = (tokens ?? []).filter((t) => typeof t.expo_push_token === "string" && t.expo_push_token.startsWith("ExponentPushToken["));
