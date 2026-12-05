@@ -38,6 +38,7 @@ export default function RootLayout() {
         <Tabs.Screen name="inbox" options={{ title: "Inbox" }} />
         <Tabs.Screen name="profile" options={{ title: "Profile" }} />
       <Tabs.Screen name="auth" options={{ href: null }} />
+      <Tabs.Screen name="auth-callback" options={{ href: null }} />
       </Tabs>
     </>
   );
