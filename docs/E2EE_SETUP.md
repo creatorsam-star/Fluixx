@@ -20,13 +20,15 @@ In the Relay Console, configure:
 - Public signing JWK:
 
 ```json
-{
-  "kty": "EC",
-  "crv": "P-256",
-  "x": "sqdA_vk4lCy9mlijhEBxTu13U9sW4IBDbxH6GZxh6iU",
-  "y": "4OBD3GsIxgHhzwCOVa7N_gs0ZVwXwBGV-juofxt7mcE",
-  "kid": "fluixx-e2ee-sandbox-2026-01"
-}
+[
+  {
+    "kty": "EC",
+    "crv": "P-256",
+    "x": "sqdA_vk4lCy9mlijhEBxTu13U9sW4IBDbxH6GZxh6iU",
+    "y": "4OBD3GsIxgHhzwCOVa7N_gs0ZVwXwBGV-juofxt7mcE",
+    "kid": "fluixx-e2ee-sandbox-2026-01"
+  }
+]
 ```
 
 The public key is safe to share with the Relay Console. Never request or export the private key.
