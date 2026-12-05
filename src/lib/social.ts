@@ -150,14 +150,14 @@ export async function listMyCloseFriends(): Promise<ConnectionProfile[]> {
   if (user.error) throw user.error;
   if (!user.data.user) throw new Error("Sign in to manage close friends.");
   const { data, error } = await supabase.from("user_close_friends")
-    .select("friend_id, profiles!user_close_friends_friend_id_fkey(id,username,display_name)")
-    .eq("owner_id", user.data.user.id).order("created_at", { ascending: false });
+    .select("friend_id").eq("owner_id", user.data.user.id).order("created_at", { ascending: false });
   if (error) throw error;
-  return (data ?? []).map((row: any) => ({
-    id: row.friend_id,
-    username: row.profiles?.username ?? "unknown",
-    display_name: row.profiles?.display_name ?? "FLUIXX user",
-  }));
+  const ids = (data ?? []).map((row: any) => row.friend_id);
+  if (!ids.length) return [];
+  const { data: profiles, error: profileError } = await supabase.from("profiles").select("id,username,display_name").in("id", ids);
+  if (profileError) throw profileError;
+  const map = new Map((profiles ?? []).map((profile: any) => [profile.id, profile]));
+  return ids.map((id: string) => ({ id, username: map.get(id)?.username ?? "unknown", display_name: map.get(id)?.display_name ?? "FLUIXX user" }));
 }
 
 export async function addCloseFriend(friendId: string): Promise<void> {
