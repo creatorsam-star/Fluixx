@@ -136,9 +136,18 @@ export async function listMessages(conversationId: string): Promise<ChatMessage[
   if (receiptsError) throw receiptsError;
   const readIds = new Set((receipts ?? []).map((receipt: any) => receipt.message_id));
   return Promise.all(rows.map(async (row: any) => {
-    const mediaUrl = row.media_path
-      ? (await supabase.storage.from("user-media").createSignedUrl(row.media_path, 300)).data?.signedUrl ?? null
-      : null;
+    let mediaUrl: string | null = null;
+    if (row.media_path) {
+      const { data: signedMedia, error: signedMediaError } = await supabase.storage
+        .from("user-media")
+        .createSignedUrl(row.media_path, 300);
+      if (signedMediaError) {
+        // Do not silently turn a failed/private attachment lookup into a broken message.
+        // Surface the storage/RLS failure so it can be handled and investigated.
+        throw new Error("Could not securely load a chat attachment. Please refresh the conversation.");
+      }
+      mediaUrl = signedMedia.signedUrl;
+    }
     return { ...row, media_url: mediaUrl, readByRecipient: row.sender_id === user.id && readIds.has(row.id) } as ChatMessage;
   }));
 }
