@@ -69,7 +69,22 @@ Deno.serve(async (req: Request) => {
   const valid = (tokens ?? []).filter((t) => typeof t.expo_push_token === "string" && t.expo_push_token.startsWith("ExponentPushToken["));
   if (!valid.length) return new Response(JSON.stringify({ sent: 0, reason: "No registered recipient devices" }), { headers: cors });
 
-  const payloads = valid.map((t) => ({
+  // Claim each message/recipient pair once. Multiple devices for the same
+  // recipient share one claim, while repeated function calls cannot spam them.
+  const eligibleRecipientIds = [...new Set(valid.map((t) => t.user_id))];
+  const { data: claims, error: claimError } = await admin.schema("private")
+    .from("chat_push_delivery_claims")
+    .upsert(
+      eligibleRecipientIds.map((recipient_id) => ({ message_id: message.id, recipient_id })),
+      { onConflict: "message_id,recipient_id", ignoreDuplicates: true },
+    )
+    .select("recipient_id");
+  if (claimError) return new Response(JSON.stringify({ error: "Could not reserve notification delivery" }), { status: 500, headers: cors });
+  const claimedIds = new Set((claims ?? []).map((claim) => claim.recipient_id));
+  const newlyClaimedTokens = valid.filter((token) => claimedIds.has(token.user_id));
+  if (!newlyClaimedTokens.length) return new Response(JSON.stringify({ sent: 0, reason: "Already notified for this message" }), { headers: cors });
+
+  const payloads = newlyClaimedTokens.map((t) => ({
     to: t.expo_push_token,
     sound: "default",
     title: "New FLUIXX message",
@@ -87,9 +102,14 @@ Deno.serve(async (req: Request) => {
       body: JSON.stringify(payloads.slice(i, i + 100)),
     });
     if (!response.ok) {
+      // Explicit rejection means the batch was not accepted; release claims so
+      // a later retry can deliver it. Ambiguous network failures keep claims
+      // to avoid duplicate notifications if the provider accepted the request.
+      await admin.schema("private").from("chat_push_delivery_claims")
+        .delete().eq("message_id", message.id).in("recipient_id", [...claimedIds]);
       return new Response(JSON.stringify({ error: "Expo push service rejected delivery", status: response.status }), { status: 502, headers: cors });
     }
     results.push(await response.json());
   }
-  return new Response(JSON.stringify({ sent: valid.length, results }), { headers: cors });
+  return new Response(JSON.stringify({ sent: newlyClaimedTokens.length, results }), { headers: cors });
 });
