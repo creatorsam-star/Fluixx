@@ -1,29 +1,49 @@
-# FLUIXX final configuration and test checklist
+# FLUIXX final configuration and release checklist
 
-This file records actions that cannot honestly be completed by editing repository code alone.
+This document separates completed configuration from work that cannot be certified by repository edits alone.
 
-## LiveKit setup (owner/operator action)
-1. Create or provision a reachable LiveKit server (Cloud or self-hosted). Confirm TLS, UDP/TCP firewall rules and TURN.
-2. Keep API credentials private. From a trusted local terminal, set Supabase Edge Function secrets:
-   ```sh
-   supabase login
-   supabase link --project-ref vgvgszpcptmfziwnmlye
-   supabase secrets set LIVEKIT_URL='wss://YOUR-HOST' LIVEKIT_API_KEY='YOUR-KEY' LIVEKIT_API_SECRET='YOUR-SECRET'
-   ```
-3. Deploy the function:
-   ```sh
-   supabase functions deploy livekit-token
-   ```
-4. Build/install the native Android development build, sign in on two devices/accounts, and test calls and live rooms. Do not use Expo Go for native modules.
+## Completed owner configuration
 
-## E2EE acceptance requirements
-Do not ship a home-grown cipher. Before implementation, select a maintained and independently reviewed Signal-protocol or MLS implementation with a compatible React Native/Hermes native integration and license compatible with FLUIXX distribution. Then implement persistent per-device identity/prekey/session stores, verification, key rotation, device revocation, recovery, encrypted attachments, ciphertext-only push, and plaintext migration. Obtain an independent cryptographic review and test cross-device/interoperability and failure recovery before enabling an E2EE indicator.
+- Expo account/project and GitHub Actions `EXPO_TOKEN` configuration were completed by the owner.
+- LiveKit Cloud project was created. The owner reported setting `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` in Supabase Edge Function secrets.
+- The `livekit-token` Edge Function is deployed and ACTIVE with JWT verification enabled. The API secret must remain in Supabase only.
+- Supabase email security settings were configured by the owner. Leaked-password protection remains unavailable on the current free plan; do not treat that as enabled.
 
-## Advanced 3D lenses acceptance requirements
-Select a maintained native SDK that explicitly supports React Native/Expo development builds and the target Android/iOS versions. Verify license, face-mesh landmarks, depth/occlusion, GPU rendering and offline/on-device processing. Implement and profile on low/mid-tier Android hardware before enabling it for all users. Current shipped code is face-tracked 2D overlays only.
+## Automated checks and Android build evidence
 
-## Device/security test evidence
-Record device model, OS, app build/commit, test account roles, test cases, pass/fail, logs and defects. Required: two Android devices, two iOS devices (or clearly mark iOS unavailable), cross-account RLS negative tests, network interruption/recovery, media upload/export, call/live role checks, and memory/thermal profiling. Static CI success is not a substitute.
+- FLUIXX validation run #309 completed successfully: https://github.com/creatorsam-star/Fluixx/actions/runs/47568990527
+- The latest recorded Android APK workflow run #4 completed successfully: https://github.com/creatorsam-star/Fluixx/actions/runs/47564549347
+- Static CI checks include Expo Doctor, TypeScript, client secret scanning and production dependency audit.
+- A successful cloud build is not proof that the app has been installed or that native features work on a physical device.
 
-## Latest static CI
-Run 47538247532 passed dependency installation, Expo Doctor, TypeScript, client secret scan and production dependency audit. It does not certify native builds or runtime behavior.
+## Still required before public launch
+
+### Android and iOS
+- Clean install and upgrade; sign-in/out; camera and microphone permissions.
+- Editor export, duet/stitch composition, AI model download/inference, low-memory and thermal checks.
+- iOS native build and equivalent media/camera/call checks. Mark iOS unavailable if no test device/build exists.
+
+### Two accounts / two devices
+- Messaging, receipts, typing, blocks, private accounts, Stories audiences, Close Friends, Following feed.
+- Calls, incoming push, call accept/decline/end, reconnect, live host/viewer/speaker permissions and notifications.
+
+### Security and privacy
+- Cross-account RLS negative tests for messages, media, receipts and call rooms.
+- Storage path authorization, rate limits, token expiry/revocation, account deletion and backup/restore.
+- Independent E2EE protocol/security review before enabling encrypted messaging.
+- Current chat messages and attachments are plaintext in Supabase; the app displays a warning. Do not claim E2EE.
+
+### Network, performance and moderation
+- Wi-Fi/mobile handoff, packet loss, offline recovery, upload retry/cancellation, long-feed memory and concurrent live viewers.
+- Accessibility, report/block flows, abuse/rate-limit testing, incident response and backup restore drills.
+
+## Feature limitations that must remain visible
+
+- Current face effects are face-tracked 2D overlays, not full 3D mesh/occlusion lenses.
+- Duet/stitch and the native editor are implemented in code but require physical-device verification.
+- Calls/live have client and server foundations configured but require two-device runtime verification.
+- No real-device, penetration, load or independent cryptographic audit is certified by passing CI.
+
+## Cost and data note
+
+Development checks can use free tooling, but media hosting, storage, bandwidth, TURN and real-time video traffic may incur costs. Do not promise unlimited free calls or streaming. Avoid unnecessary large downloads and device tests until the owner has sufficient data.
