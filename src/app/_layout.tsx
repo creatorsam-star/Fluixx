@@ -18,8 +18,9 @@ const icons: Record<string, string> = { index: "⌂", discover: "⌕", create: "
 function useNotificationRouting() {
   useEffect(() => {
     const openChat = (response: Notifications.NotificationResponse) => {
-      const data = response.notification.request.content.data as { conversation_id?: string };
-      if (typeof data?.conversation_id === "string") router.push(`/chat/${data.conversation_id}`);
+      const data = response.notification.request.content.data as { conversation_id?: string; call_id?: string };
+      if (typeof data?.call_id === "string") router.push("/inbox");
+      else if (typeof data?.conversation_id === "string") router.push(`/chat/${data.conversation_id}`);
     };
     const subscription = Notifications.addNotificationResponseReceivedListener(openChat);
     void Notifications.getLastNotificationResponseAsync().then(response => { if (response) openChat(response); });
