@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { Stack, useLocalSearchParams } from "expo-router";
@@ -25,6 +25,9 @@ export default function ChatScreen() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [pendingVoice, setPendingVoice] = useState<string | null>(null);
+  const [typingUser, setTypingUser] = useState(false);
+  const channelRef = useRef<any>(null);
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recorderState = useAudioRecorderState(recorder);
 
@@ -42,12 +45,36 @@ export default function ChatScreen() {
   useEffect(() => {
     void load();
     if (!id) return;
-    const channel = supabase.channel(`chat:${id}`).on("postgres_changes", {
-      event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${id}`,
-    }, () => { void load(); }).subscribe();
+    const channel = supabase.channel(`chat:${id}`, { config: { broadcast: { self: false } } })
+      .on("postgres_changes", {
+        event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${id}`,
+      }, () => { void load(); })
+      .on("broadcast", { event: "typing" }, ({ payload }) => {
+        if (payload?.user_id && payload.user_id !== myId) {
+          setTypingUser(Boolean(payload.typing));
+        }
+      }).subscribe();
+    channelRef.current = channel;
     const timer = setInterval(() => { void load(); }, 30000);
-    return () => { clearInterval(timer); void supabase.removeChannel(channel); };
+    return () => {
+      clearInterval(timer);
+      if (typingTimer.current) clearTimeout(typingTimer.current);
+      void channel.send({ type: "broadcast", event: "typing", payload: { user_id: myId, typing: false } });
+      channelRef.current = null;
+      void supabase.removeChannel(channel);
+    };
   }, [id, load]);
+
+  function updateDraft(value: string) {
+    setDraft(value);
+    if (channelRef.current && myId) {
+      void channelRef.current.send({ type: "broadcast", event: "typing", payload: { user_id: myId, typing: Boolean(value.trim()) } });
+    }
+    if (typingTimer.current) clearTimeout(typingTimer.current);
+    typingTimer.current = setTimeout(() => {
+      if (channelRef.current && myId) void channelRef.current.send({ type: "broadcast", event: "typing", payload: { user_id: myId, typing: false } });
+    }, 1400);
+  }
 
   async function send() {
     if (!id || !draft.trim() || sending) return;
@@ -97,6 +124,7 @@ export default function ChatScreen() {
       <Stack.Screen options={{ title: "FLUIXX Chat", headerStyle: { backgroundColor: "#080B14" }, headerTintColor: "#fff" }} />
       {loading ? <ActivityIndicator color="#A78BFA" style={{ flex: 1 }} /> : (
         <FlatList style={s.list} contentContainerStyle={s.messages} data={messages} keyExtractor={item => item.id}
+          ListHeaderComponent={typingUser ? <Text style={s.typing}>Someone is typing…</Text> : null}
           renderItem={({ item }) => {
             const mine = item.sender_id === myId;
             return <View style={[s.bubble, mine ? s.mine : s.theirs]}>
@@ -104,7 +132,7 @@ export default function ChatScreen() {
                 : item.message_type === "voice" && item.media_url ? <VoiceBubble url={item.media_url}/>
                 : item.message_type === "image" && item.media_url ? <Image source={{uri:item.media_url}} style={s.attachmentImage}/>
                 : <Text style={s.body}>{item.message_type === "video" ? "Video attachment" : "Attachment unavailable"}</Text>}
-              <Text style={s.time}>{new Date(item.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</Text>
+              <Text style={s.time}>{new Date(item.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}{mine && item.readByRecipient ? " · Seen" : ""}</Text>
             </View>;
           }}
           ListEmptyComponent={<Text style={s.empty}>Say hello. Messages are visible only to conversation members.</Text>}
@@ -113,7 +141,7 @@ export default function ChatScreen() {
       {pendingVoice && <View style={s.pending}><Text style={s.pendingText}>Voice note ready to send</Text><Pressable onPress={()=>setPendingVoice(null)}><Text style={s.cancel}>Discard</Text></Pressable><Pressable disabled={sending} onPress={()=>void sendVoice()}><Text style={s.sendText}>Send voice</Text></Pressable></View>}
       <View style={s.composer}>
         <Pressable style={s.attach} onPress={()=>void chooseAttachment()} disabled={sending}><Text style={s.attachText}>＋</Text></Pressable>
-        <TextInput value={draft} onChangeText={setDraft} placeholder="Write a message..." placeholderTextColor="#778198" multiline maxLength={5000} style={s.input} />
+        <TextInput value={draft} onChangeText={updateDraft} placeholder="Write a message..." placeholderTextColor="#778198" multiline maxLength={5000} style={s.input} />
         {recorderState.isRecording
           ? <Pressable style={s.recording} onPress={()=>void stopVoice()}><Text style={s.sendText}>Stop</Text></Pressable>
           : <Pressable style={s.mic} onPress={()=>void startVoice()} disabled={sending || Boolean(pendingVoice)}><Text style={s.sendText}>🎙</Text></Pressable>}
@@ -132,6 +160,7 @@ const s = StyleSheet.create({
  send:{backgroundColor:"#704CFF",paddingHorizontal:13,paddingVertical:14,borderRadius:12},disabled:{opacity:.45},sendText:{color:"white",fontWeight:"800",fontSize:11},
  attach:{backgroundColor:"#27213F",width:42,height:44,borderRadius:12,alignItems:"center",justifyContent:"center"},attachText:{color:"#D6CCFF",fontSize:23},
  mic:{backgroundColor:"#27213F",width:42,height:44,borderRadius:12,alignItems:"center",justifyContent:"center"},recording:{backgroundColor:"#9F1239",paddingHorizontal:12,paddingVertical:14,borderRadius:12},
+ typing:{color:"#B9A7FF",fontSize:11,paddingHorizontal:16,paddingTop:10,fontStyle:"italic"},
  voice:{flexDirection:"row",alignItems:"center",gap:10,minWidth:145},voiceIcon:{color:"white",fontSize:17},voiceText:{color:"white",fontWeight:"700",fontSize:12},
  attachmentImage:{width:200,height:180,borderRadius:10},attachmentVideo:{width:240,height:220,borderRadius:10,backgroundColor:"#05070D"},pending:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",padding:10,backgroundColor:"#201A3A"},pendingText:{color:"white",fontSize:11},cancel:{color:"#FDA4AF",fontSize:11,fontWeight:"800"}
 });
