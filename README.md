@@ -67,6 +67,7 @@ Work in small, testable milestones. Do not enable paid infrastructure without re
 - [Android, email and push setup](docs/ANDROID_EMAIL_PUSH_SETUP.md)
 - [Stage 8 Premium](docs/STAGE_8_PREMIUM.md)
 - [Build roadmap](docs/ROADMAP.md)
+- [Advanced feature status and security/performance test plan](docs/ADVANCED_FEATURES_STATUS.md)
 
 
 ## December 2026 feature foundation update
