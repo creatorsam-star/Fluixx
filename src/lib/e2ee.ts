@@ -1,12 +1,14 @@
 import "react-native-get-random-values";
 import * as SQLite from "expo-sqlite";
 import * as SecureStore from "expo-secure-store";
+import { AppState } from "react-native";
 import {
   createHostedSignalProtocolClient,
   type DefaultSignalProtocolClient,
   type IdentityAssertionRequest,
 } from "@open-e2ee/signal-protocol-sdk";
 import { expoStore } from "@open-e2ee/signal-protocol-sdk/local/store/expo";
+import { bindSignalProtocolRelayLifecycle } from "@open-e2ee/signal-protocol-sdk/client";
 import { supabase } from "./supabase";
 import type { ChatMessage } from "./messaging";
 
@@ -21,6 +23,7 @@ type WireMessage =
 
 let clientPromise: Promise<DefaultSignalProtocolClient> | null = null;
 let databasePromise: Promise<SQLite.SQLiteDatabase> | null = null;
+let unbindRelayLifecycle: (() => void) | null = null;
 const listeners = new Set<(conversationId: string) => void>();
 
 export const isE2EEConfigured = Boolean(relayUrl);
@@ -173,6 +176,7 @@ export async function startE2EE(onConversationChanged: (conversationId: string) 
         await acceptIncoming(envelope);
       });
       client.startRelaySubscription();
+      unbindRelayLifecycle = bindSignalProtocolRelayLifecycle(client, AppState);
       return client;
     })().catch(error => {
       clientPromise = null;
@@ -200,6 +204,16 @@ export async function startE2EE(onConversationChanged: (conversationId: string) 
 
 export function stopE2EEListener(onConversationChanged: (conversationId: string) => void) {
   listeners.delete(onConversationChanged);
+}
+
+export async function stopE2EE() {
+  unbindRelayLifecycle?.();
+  unbindRelayLifecycle = null;
+  if (clientPromise) {
+    const client = await clientPromise.catch(() => null);
+    clientPromise = null;
+    if (client) await client.stop();
+  }
 }
 
 export async function getE2EEPeerRelayId(peerAppUserId: string): Promise<string> {
@@ -282,7 +296,6 @@ export async function deleteE2EEText(conversationId: string, peerRelayUserId: st
   await sendWire(peerRelayUserId, { version: 1, kind: "delete", conversationId, targetMessageId: messageId, timestamp });
   await db.runAsync("UPDATE e2ee_messages SET body = NULL, deleted_at = ? WHERE message_id = ?", new Date(timestamp).toISOString(), messageId);
   for (const listener of listeners) listener(conversationId);
-  void client;
 }
 
 export async function getE2EESafetyNumber(peerRelayUserId: string) {
