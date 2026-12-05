@@ -14,6 +14,7 @@ export default function InboxScreen() {
   const [loading, setLoading] = useState(true);
   const [signedIn, setSignedIn] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [incomingCalls, setIncomingCalls] = useState<any[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -21,15 +22,41 @@ export default function InboxScreen() {
       const { data: { user } } = await supabase.auth.getUser();
       setSignedIn(Boolean(user));
       if (!user) { setRequests([]); setConversations([]); return; }
-      const [followRows, chatRows] = await Promise.all([listFollowRequests(), listConversations()]);
+      const [followRows, chatRows, callRows] = await Promise.all([
+        listFollowRequests(), listConversations(),
+        supabase.from("call_sessions").select("id,conversation_id,caller_id,call_type,created_at").eq("callee_id", user.id).eq("status", "ringing").order("created_at", {ascending:false}).limit(10),
+      ]);
+      if (callRows.error) throw callRows.error;
       setRequests(followRows);
       setConversations(chatRows);
+      setIncomingCalls(callRows.data ?? []);
     } catch (error) {
       Alert.alert("Inbox unavailable", error instanceof Error ? error.message : "Please try again.");
     } finally { setLoading(false); }
   }, []);
 
-  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useFocusEffect(useCallback(() => {
+    void load();
+    const channel = supabase.channel("incoming-calls:" + Date.now())
+      .on("postgres_changes", {event:"INSERT",schema:"public",table:"call_sessions"}, () => { void load(); })
+      .on("postgres_changes", {event:"UPDATE",schema:"public",table:"call_sessions"}, () => { void load(); })
+      .subscribe();
+    const timer = setInterval(() => { void load(); }, 12000);
+    return () => { clearInterval(timer); void supabase.removeChannel(channel); };
+  }, [load]));
+
+  async function answerCall(call: any) {
+    try {
+      const {error}=await supabase.from("call_sessions").update({status:"accepted",accepted_at:new Date().toISOString()}).eq("id",call.id).eq("status","ringing");
+      if(error) throw error;
+      router.push({pathname:"/livekit/[type]/[id]",params:{type:"call",id:call.id,media:call.call_type}});
+      void load();
+    } catch(e) { Alert.alert("Could not answer",e instanceof Error?e.message:"Please try again."); }
+  }
+  async function declineCall(call: any) {
+    try { const {error}=await supabase.from("call_sessions").update({status:"declined",ended_at:new Date().toISOString()}).eq("id",call.id).eq("status","ringing"); if(error)throw error; void load(); }
+    catch(e){Alert.alert("Could not decline",e instanceof Error?e.message:"Please try again.");}
+  }
 
   async function respond(request: FollowRequest, approve: boolean) {
     setBusyId(request.follower_id);
@@ -73,6 +100,8 @@ export default function InboxScreen() {
           <Pressable disabled={busyId === profile.id} style={s.accept} onPress={() => void message(profile)}><Text style={s.actionText}>{busyId === profile.id ? "..." : "Message"}</Text></Pressable>
         </View>
       ))}
+      {incomingCalls.length > 0 && <><Text style={s.heading}>Incoming calls</Text>{incomingCalls.map(call=><View key={call.id} style={s.card}><View style={s.details}><Text style={s.name}>{call.call_type === "video" ? "Incoming video call" : "Incoming voice call"}</Text><Text style={s.username}>Someone is calling you</Text></View><Pressable style={s.accept} onPress={()=>void answerCall(call)}><Text style={s.actionText}>Answer</Text></Pressable><Pressable style={s.reject} onPress={()=>void declineCall(call)}><Text style={s.actionText}>Decline</Text></Pressable></View>)}</>}
+      <View style={s.liveRow}><Text style={s.heading}>Live now</Text><Pressable onPress={()=>router.push("/live")}><Text style={s.liveLink}>Watch ›</Text></Pressable></View>
       <Text style={s.heading}>Conversations</Text>
       {loading ? <ActivityIndicator color="#A78BFA" style={{ marginTop: 20 }} /> :
         conversations.length === 0 ? <View style={s.empty}><Text style={s.symbol}>✉</Text><Text style={s.emptyTitle}>No conversations yet</Text><Text style={s.copy}>Search for a username above to start a private chat.</Text></View> :
@@ -95,7 +124,7 @@ export default function InboxScreen() {
           </View>
         ))
       }
-      <Text style={s.note}>Direct-message streaks count a day only after both people send a message. Voice notes and media attachments are available; end-to-end encryption and calls are not yet implemented.</Text>
+      <Text style={s.note}>Direct-message streaks count a day only after both people send a message. Voice notes and media attachments are available. Calls require a configured LiveKit media server. Chat E2EE is not yet enabled.</Text>
     </ScrollView>
   );
 }
@@ -120,5 +149,6 @@ const s = StyleSheet.create({
   actionText:{color:"white",fontWeight:"800",fontSize:10},
   open:{color:"#A78BFA",fontWeight:"800"},
   streak:{color:"#FDBA74",fontSize:11,fontWeight:"800",marginTop:4},
-  note:{color:"#758099",fontSize:11,lineHeight:17,marginTop:24}
+  note:{color:"#758099",fontSize:11,lineHeight:17,marginTop:24},
+  liveRow:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginTop:24},liveLink:{color:"#B9A8FF",fontWeight:"800"}
 });
