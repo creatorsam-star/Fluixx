@@ -30,7 +30,7 @@ This roadmap is designed around a **$0 startup budget**. Free tiers are for deve
 - Username search and follow actions.
 - Follow relationships with pending requests for accounts marked private.
 - Inbox UI to accept or decline follow requests.
-- Profile privacy toggle, follow approval, follower/following counts and account blocking are implemented. Private-content authorization, follower/following lists, mutes and reports remain outstanding.
+- Profile privacy toggle, follow approval, follower/following counts and account blocking are implemented. Private-content authorization, mutes and reports remain outstanding.
 - Likes, comments, replies, saves, shares, reposts and notifications remain outstanding.
 - See [Stage 4 Social Graph](STAGE_4_SOCIAL.md).
 
