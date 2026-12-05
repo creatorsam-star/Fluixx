@@ -1,7 +1,13 @@
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Alert, Image, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useFocusEffect } from "expo-router";
+import { useVideoPlayer, VideoView } from "expo-video";
 import { addPostComment, listPostComments, loadFeed, loadStories, recordStoryView, togglePostLike, type FeedPost, type StoryItem } from "../lib/content";
+
+function VideoClip({ url, style }: { url: string; style: any }) {
+  const player = useVideoPlayer(url, instance => { instance.loop = false; });
+  return <VideoView player={player} style={style} nativeControls contentFit="cover" />;
+}
 
 export default function HomeScreen() {
   const [posts, setPosts] = useState<FeedPost[]>([]);
@@ -73,7 +79,7 @@ export default function HomeScreen() {
       {loading ? <ActivityIndicator color="#A78BFA" style={{marginTop:30}}/> : posts.length === 0 ? <View style={s.empty}><Text style={s.emptyTitle}>Your feed is getting ready</Text><Text style={s.hint}>Follow people and publish your first post from Create.</Text></View> :
         posts.map(post => <View key={post.id} style={s.card}>
           <View style={s.postHeader}><View style={s.avatar}><Text style={s.avatarText}>{(post.author?.username ?? "F")[0].toUpperCase()}</Text></View><View style={{flex:1}}><Text style={s.username}>{post.author?.display_name ?? "FLUIXX creator"}</Text><Text style={s.hint}>@{post.author?.username ?? "member"} · {new Date(post.created_at).toLocaleDateString()}</Text></View><Text style={s.visibility}>{post.visibility === "public" ? "PUBLIC" : "FOLLOWERS"}</Text></View>
-          {post.mediaUrl ? post.media_type === "image" ? <Image source={{uri:post.mediaUrl}} style={s.postImage} resizeMode="cover"/> : <View style={s.videoBox}><Text style={s.play}>▶</Text><Text style={s.hint}>Video post · playback component pending</Text></View> : <View style={s.videoBox}><Text style={s.hint}>Media unavailable</Text></View>}
+          {post.mediaUrl ? post.media_type === "image" ? <Image source={{uri:post.mediaUrl}} style={s.postImage} resizeMode="cover"/> : <VideoClip url={post.mediaUrl} style={s.postImage}/> : <View style={s.videoBox}><Text style={s.hint}>Media unavailable</Text></View>}
           {!!post.caption && <Text style={s.caption}>{post.caption}</Text>}
           <View style={s.actions}><Pressable onPress={() => void like(post)}><Text style={[s.action,post.likedByMe&&s.liked]}>{post.likedByMe?"♥":"♡"} {post.likeCount}</Text></Pressable><Pressable onPress={() => void openComments(post)}><Text style={s.action}>Comment {post.commentCount}</Text></Pressable></View>
           {commentPost === post.id && <View style={s.comments}><Text style={s.commentsTitle}>Comments</Text>{comments.map(item=><Text key={item.id} style={s.comment}><Text style={s.commentUser}>@{item.author?.username ?? "member"} </Text>{item.body}</Text>)}<View style={s.commentComposer}><TextInput value={commentDraft} onChangeText={setCommentDraft} placeholder="Add a comment..." placeholderTextColor="#778098" style={s.commentInput}/><Pressable onPress={() => void sendComment()}><Text style={s.refresh}>{busy?"...":"Send"}</Text></Pressable></View></View>}
@@ -84,7 +90,7 @@ export default function HomeScreen() {
     <Modal visible={Boolean(selectedStory)} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => setSelectedStory(null)}>
       <View style={s.storyViewer}>
         <View style={s.viewerTop}><Text style={s.viewerUser}>@{selectedStory?.author?.username ?? "member"}</Text><Pressable onPress={() => setSelectedStory(null)}><Text style={s.viewerClose}>✕</Text></Pressable></View>
-        {selectedStory?.media_type === "image" && selectedStory.mediaUrl ? <Image source={{uri:selectedStory.mediaUrl}} style={s.viewerImage} resizeMode="contain"/> : <View style={s.viewerVideo}><Text style={s.play}>▶</Text><Text style={s.hint}>Video Story playback is coming next.</Text></View>}
+        {selectedStory?.mediaUrl ? selectedStory.media_type === "image" ? <Image source={{uri:selectedStory.mediaUrl}} style={s.viewerImage} resizeMode="contain"/> : <VideoClip url={selectedStory.mediaUrl} style={s.viewerImage}/> : <View style={s.viewerVideo}><Text style={s.hint}>Story media unavailable.</Text></View>}
         <Text style={s.viewerCaption}>{selectedStory?.caption}</Text>
         <Text style={s.viewerExpiry}>Stories disappear after 24 hours.</Text>
       </View>
