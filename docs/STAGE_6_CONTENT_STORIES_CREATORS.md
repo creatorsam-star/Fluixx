@@ -54,7 +54,7 @@ No paid service was enabled. Free quotas are for early development only; media s
 - Create can publish existing private-library media as public/follower posts or follower Stories that expire after 24 hours.
 - Creator Studio shows post, like and comment totals and saves category/website settings.
 - Media remains in private Storage. Storage policies allow access only through readable posts/Stories or membership in the conversation that owns an attachment. Publishing requires a media record owned by the posting user.
-- Chat now supports voice recording with preview/discard/send and image/video attachment selection. Voice playback is included; video playback is still a placeholder.
+- Chat now supports voice recording with preview/discard/send and image/video attachment selection. Voice playback is included. Feed and Story video playback now use Expo Video native controls.
 - Push-token registration is opt-in and needs an Expo EAS project ID and Android development build. The authenticated `send-chat-push` Edge Function is deployed; it verifies message ownership, sends generic notifications without message text, and the app routes notification taps to the conversation.
 - Push delivery is not verified until Expo project credentials and two physical Android accounts/devices are configured.
 
