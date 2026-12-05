@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { createMyMediaUrl, deleteMyMedia, listMyMedia, uploadUserMedia, type UserMedia } from "../lib/media";
 import { supabase } from "../lib/supabase";
 import { publishPost, publishStory } from "../lib/content";
@@ -9,6 +9,7 @@ import { publishPost, publishStory } from "../lib/content";
 type MediaRow = UserMedia & { signedUrl?: string };
 
 export default function CreateScreen() {
+  const { remixOf } = useLocalSearchParams<{ remixOf?: string }>();
   const [caption, setCaption] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -84,7 +85,7 @@ export default function CreateScreen() {
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content}>
       <Text style={s.title}>Create</Text>
-      <Text style={s.copy}>Choose a photo or video to save in your private FLUIXX media library.</Text>
+      <Text style={s.copy}>{remixOf ? "Create a response using your own media. The original creator will be credited." : "Choose a photo or video to save in your private FLUIXX media library."}</Text>
       <TextInput value={caption} onChangeText={setCaption} placeholder="Write a caption (optional)" placeholderTextColor="#778098" style={s.input} maxLength={500} multiline />
       <View style={s.row}>
         <Pressable style={[s.button, busy && s.disabled]} disabled={busy} onPress={() => void chooseMedia("library")}>
@@ -112,8 +113,8 @@ export default function CreateScreen() {
               <Text style={s.hint}>{new Date(item.created_at).toLocaleDateString()} · {(item.file_size_bytes / (1024 * 1024)).toFixed(1)} MB</Text>
               <View style={s.publishRow}>
                 <Pressable onPress={() => Alert.alert("Publish post", "Who should see this post?", [
-                  { text: "Public", onPress: async () => { try { await publishPost(item.storage_path, item.media_type, item.caption, "public"); Alert.alert("Published", "Your post is now on the feed."); } catch (error) { Alert.alert("Publish failed", error instanceof Error ? error.message : "Try again."); } } },
-                  { text: "Followers", onPress: async () => { try { await publishPost(item.storage_path, item.media_type, item.caption, "followers"); Alert.alert("Published", "Your followers can see this post."); } catch (error) { Alert.alert("Publish failed", error instanceof Error ? error.message : "Try again."); } } },
+                  { text: "Public", onPress: async () => { try { await publishPost(item.storage_path, item.media_type, item.caption, "public", remixOf ?? null); Alert.alert("Published", "Your post is now on the feed."); } catch (error) { Alert.alert("Publish failed", error instanceof Error ? error.message : "Try again."); } } },
+                  { text: "Followers", onPress: async () => { try { await publishPost(item.storage_path, item.media_type, item.caption, "followers", remixOf ?? null); Alert.alert("Published", "Your followers can see this post."); } catch (error) { Alert.alert("Publish failed", error instanceof Error ? error.message : "Try again."); } } },
                   { text: "Cancel", style: "cancel" }
                 ])}><Text style={s.publish}>Post</Text></Pressable>
                 <Pressable onPress={() => Alert.alert("Share Story", "Share this to your followers for 24 hours?", [
