@@ -21,6 +21,7 @@ export type ChatMessage = {
   media_path?: string | null;
   media_url?: string | null;
   created_at: string;
+  readByRecipient?: boolean;
 };
 
 async function requireUser() {
@@ -110,6 +111,7 @@ export async function startDirectConversation(targetUserId: string): Promise<str
 }
 
 export async function listMessages(conversationId: string): Promise<ChatMessage[]> {
+  const user = await requireUser();
   const { data, error } = await supabase
     .from("messages")
     .select("id, conversation_id, sender_id, message_type, body, media_path, created_at")
@@ -118,10 +120,26 @@ export async function listMessages(conversationId: string): Promise<ChatMessage[
     .order("created_at", { ascending: true })
     .limit(100);
   if (error) throw error;
-  return Promise.all((data ?? []).map(async (row: any) => {
-    if (!row.media_path) return row as ChatMessage;
-    const { data: signed } = await supabase.storage.from("user-media").createSignedUrl(row.media_path, 300);
-    return { ...row, media_url: signed?.signedUrl ?? null } as ChatMessage;
+  const rows = data ?? [];
+  const incoming = rows.filter((row: any) => row.sender_id !== user.id);
+  if (incoming.length) {
+    const { error: receiptError } = await supabase.from("message_receipts").upsert(
+      incoming.map((row: any) => ({ message_id: row.id, recipient_id: user.id })),
+      { onConflict: "message_id,recipient_id", ignoreDuplicates: true }
+    );
+    if (receiptError) throw receiptError;
+  }
+  const ownIds = rows.filter((row: any) => row.sender_id === user.id).map((row: any) => row.id);
+  const { data: receipts, error: receiptsError } = ownIds.length
+    ? await supabase.from("message_receipts").select("message_id").in("message_id", ownIds)
+    : { data: [], error: null };
+  if (receiptsError) throw receiptsError;
+  const readIds = new Set((receipts ?? []).map((receipt: any) => receipt.message_id));
+  return Promise.all(rows.map(async (row: any) => {
+    const mediaUrl = row.media_path
+      ? (await supabase.storage.from("user-media").createSignedUrl(row.media_path, 300)).data?.signedUrl ?? null
+      : null;
+    return { ...row, media_url: mediaUrl, readByRecipient: row.sender_id === user.id && readIds.has(row.id) } as ChatMessage;
   }));
 }
 
