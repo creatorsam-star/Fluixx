@@ -88,6 +88,7 @@ export default function ChatScreen() {
         conversation_id: id, caller_id: myId, callee_id: other.user_id, call_type: kind, status: "ringing",
       }).select("id").single();
       if (error) throw error;
+      void supabase.functions.invoke("send-call-push", { body: { call_id: call.id } }).catch(() => undefined);
       router.push({ pathname: "/livekit/[type]/[id]", params: { type: "call", id: call.id, media: kind } });
     } catch (error) {
       Alert.alert("Could not start call", error instanceof Error ? error.message : "Please try again.");
