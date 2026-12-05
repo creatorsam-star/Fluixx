@@ -3,6 +3,9 @@ import { Tabs, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Text } from "react-native";
 import * as Notifications from "expo-notifications";
+import { registerGlobals } from "@livekit/react-native";
+
+registerGlobals();
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
