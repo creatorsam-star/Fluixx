@@ -45,7 +45,9 @@
     "@livekit/react-native-expo-plugin": "1.2.0",
     "@config-plugins/react-native-webrtc": "15.0.2",
     "livekit-client": "2.26.2",
-    "@rbayuokt/expo-face-vision": "0.1.1"
+    "@rbayuokt/expo-face-vision": "0.1.1",
+    "react-native-executorch": "0.11.1",
+    "react-native-blob-util": "^0.22.2"
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
@@ -53,5 +55,10 @@
   },
   "overrides": {
     "decode-uri-component": "0.5.1"
+  },
+  "react-native-executorch": {
+    "features": [
+      "llm"
+    ]
   }
 }
