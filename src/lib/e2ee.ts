@@ -1,6 +1,7 @@
 import "react-native-get-random-values";
 import * as SQLite from "expo-sqlite";
 import * as SecureStore from "expo-secure-store";
+import { File, Paths } from "expo-file-system";
 import { AppState } from "react-native";
 import {
   createHostedSignalProtocolClient,
@@ -16,8 +17,10 @@ const relayUrl = process.env.EXPO_PUBLIC_OPEN_E2EE_SIGNAL_RELAY_URL?.trim();
 const DB_NAME_PREFIX = "fluixx-e2ee-message-history";
 const DB_KEY_NAME_PREFIX = "fluixx.e2ee.message-history-key.v1";
 
+type E2EEAttachmentPointer = Awaited<ReturnType<DefaultSignalProtocolClient["uploadAttachment"]>>;
 type WireMessage =
   | { version: 1; kind: "text"; conversationId: string; body: string; timestamp: number }
+  | { version: 1; kind: "attachment"; conversationId: string; mediaType: "image" | "video" | "voice"; pointer: E2EEAttachmentPointer; caption?: string; timestamp: number }
   | { version: 1; kind: "edit"; conversationId: string; targetMessageId: string; body: string; timestamp: number }
   | { version: 1; kind: "delete"; conversationId: string; targetMessageId: string; timestamp: number };
 
@@ -65,6 +68,9 @@ async function openEncryptedHistory(): Promise<SQLite.SQLiteDatabase> {
         conversation_id TEXT NOT NULL,
         sender_id TEXT NOT NULL,
         body TEXT,
+        media_type TEXT NOT NULL DEFAULT 'text',
+        media_path TEXT,
+        media_url TEXT,
         created_at TEXT NOT NULL,
         edited_at TEXT,
         deleted_at TEXT
@@ -96,6 +102,8 @@ function parseWire(content: string): WireMessage | null {
         !/^[0-9a-f-]{36}$/i.test(value.conversationId) ||
         typeof value.timestamp !== "number" || !Number.isFinite(value.timestamp)) return null;
     if (value.kind === "text" && typeof value.body === "string" && value.body.length > 0 && value.body.length <= 5000) return value as WireMessage;
+    if (value.kind === "attachment" && ["image", "video", "voice"].includes(String(value.mediaType)) &&
+        value.pointer && typeof value.pointer === "object") return value as WireMessage;
     if (value.kind === "edit" && typeof value.targetMessageId === "string" &&
         typeof value.body === "string" && value.body.length > 0 && value.body.length <= 5000) return value as WireMessage;
     if (value.kind === "delete" && typeof value.targetMessageId === "string") return value as WireMessage;
@@ -112,10 +120,14 @@ async function acceptIncoming(message: {
   const wire = parseWire(message.content);
   if (!wire) return;
   const db = await openEncryptedHistory();
-  if (wire.kind === "text") {
+  if (wire.kind === "text" || wire.kind === "attachment") {
     await db.runAsync(
-      "INSERT OR IGNORE INTO e2ee_messages (message_id, conversation_id, sender_id, body, created_at) VALUES (?, ?, ?, ?, ?)",
-      message.messageId, wire.conversationId, message.senderId, wire.body, new Date(wire.timestamp).toISOString(),
+      "INSERT OR IGNORE INTO e2ee_messages (message_id, conversation_id, sender_id, body, media_type, media_path, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      message.messageId, wire.conversationId, message.senderId,
+      wire.kind === "text" ? wire.body : (wire.caption ?? null),
+      wire.kind === "text" ? "text" : wire.mediaType,
+      wire.kind === "attachment" ? JSON.stringify(wire.pointer) : null,
+      new Date(wire.timestamp).toISOString(),
     );
     const pending = await db.getFirstAsync<{ kind: "edit" | "delete"; sender_id: string; body: string | null; created_at: string }>(
       "SELECT kind, sender_id, body, created_at FROM e2ee_message_mutations WHERE target_message_id = ? AND conversation_id = ? ORDER BY created_at DESC LIMIT 1",
@@ -248,14 +260,16 @@ export async function listE2EEMessages(conversationId: string, ownRelayUserId: s
   const db = await openEncryptedHistory();
   const rows = await db.getAllAsync<{
     message_id: string; conversation_id: string; sender_id: string; body: string | null;
+    media_type: string; media_path: string | null; media_url: string | null;
     created_at: string; edited_at: string | null; deleted_at: string | null;
   }>(
-    "SELECT message_id, conversation_id, sender_id, body, created_at, edited_at, deleted_at FROM e2ee_messages WHERE conversation_id = ? ORDER BY created_at ASC LIMIT 500",
+    "SELECT message_id, conversation_id, sender_id, body, media_type, media_path, media_url, created_at, edited_at, deleted_at FROM e2ee_messages WHERE conversation_id = ? ORDER BY created_at ASC LIMIT 500",
     conversationId,
   );
   return rows.map(row => ({
     id: row.message_id, conversation_id: row.conversation_id, sender_id: row.sender_id,
-    message_type: "text", body: row.body, created_at: row.created_at,
+    message_type: (["image", "video", "voice"].includes(row.media_type) ? row.media_type : "text") as ChatMessage["message_type"],
+    body: row.body, media_path: row.media_path, media_url: row.media_url ?? undefined, created_at: row.created_at,
     edited_at: row.edited_at, deleted_at: row.deleted_at,
     readByRecipient: row.sender_id === ownRelayUserId ? false : false,
   }));
@@ -282,6 +296,67 @@ export async function sendE2EEText(conversationId: string, peerRelayUserId: stri
     id: result.messageId, conversation_id: conversationId, sender_id: (await clientPromise)!.userId,
     message_type: "text", body: text, created_at: new Date(result.timestamp || timestamp).toISOString(),
   };
+}
+
+
+export async function sendE2EEAttachment(
+  conversationId: string,
+  peerRelayUserId: string,
+  uri: string,
+  mimeType: string,
+  mediaType: "image" | "video" | "voice",
+  caption?: string,
+): Promise<ChatMessage> {
+  const allowed = new Set(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/quicktime", "audio/mp4"]);
+  if (!allowed.has(mimeType)) throw new Error("This attachment type is not supported for encrypted chat.");
+  const response = await fetch(uri);
+  if (!response.ok) throw new Error("Could not read the selected attachment.");
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (!bytes.length || bytes.byteLength > 25 * 1024 * 1024) throw new Error("Encrypted attachments must be between 1 byte and 25 MB.");
+  if (!clientPromise) throw new Error("Encrypted messaging is not initialized.");
+  const client = await clientPromise;
+  const pointer = await client.uploadAttachment(bytes, {
+    mimeType,
+    fileName: `attachment.${mimeType.split("/")[1] ?? "bin"}`,
+    caption: caption?.slice(0, 500),
+    attachment: { policy: { maxPlaintextSizeBytes: 25 * 1024 * 1024, allowedContentTypes: [mimeType] } },
+  });
+  const timestamp = Date.now();
+  const result = await client.send(peerRelayUserId, JSON.stringify({
+    version: 1, kind: "attachment", conversationId, mediaType, pointer,
+    caption: caption?.slice(0, 500), timestamp,
+  } satisfies WireMessage));
+  const db = await openEncryptedHistory();
+  const createdAt = new Date(result.timestamp || timestamp).toISOString();
+  await db.runAsync(
+    "INSERT OR IGNORE INTO e2ee_messages (message_id, conversation_id, sender_id, body, media_type, media_path, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    result.messageId, conversationId, client.userId, caption ?? null, mediaType, JSON.stringify(pointer), createdAt,
+  );
+  for (const listener of listeners) listener(conversationId);
+  return {
+    id: result.messageId, conversation_id: conversationId, sender_id: client.userId,
+    message_type: mediaType, body: caption ?? null, media_path: JSON.stringify(pointer), created_at: createdAt,
+  };
+}
+
+export async function downloadE2EEAttachment(messageId: string, conversationId: string): Promise<string> {
+  if (!clientPromise) throw new Error("Encrypted messaging is not initialized.");
+  const client = await clientPromise;
+  const db = await openEncryptedHistory();
+  const row = await db.getFirstAsync<{ media_path: string | null; media_url: string | null; media_type: string }>(
+    "SELECT media_path, media_url, media_type FROM e2ee_messages WHERE message_id = ? AND conversation_id = ?",
+    messageId, conversationId,
+  );
+  if (!row?.media_path) throw new Error("Encrypted attachment metadata is unavailable.");
+  if (row.media_url) return row.media_url;
+  const pointer = JSON.parse(row.media_path) as E2EEAttachmentPointer;
+  const downloaded = await client.downloadAttachment(pointer);
+  const extension = downloaded.contentType.split("/")[1]?.replace(/[^a-z0-9]/gi, "") || "bin";
+  const file = new File(Paths.cache, `fluixx-e2ee-${messageId}.${extension}`);
+  if (!file.exists) file.create({ intermediates: true, overwrite: true });
+  await file.write(downloaded.data);
+  await db.runAsync("UPDATE e2ee_messages SET media_url = ? WHERE message_id = ?", file.uri, messageId);
+  return file.uri;
 }
 
 export async function editE2EEText(conversationId: string, peerRelayUserId: string, messageId: string, body: string) {
