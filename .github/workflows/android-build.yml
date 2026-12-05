@@ -1,0 +1,38 @@
+name: FLUIXX Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fluixx-android-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Android preview APK with Expo EAS
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install app dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Install Expo Application Services CLI
+        run: npm install --global eas-cli
+
+      - name: Verify Expo project configuration
+        run: npx expo config --type public
+
+      - name: Build Android APK on Expo
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: eas build --platform android --profile preview --non-interactive
