@@ -15,6 +15,9 @@ export async function searchProfiles(term: string): Promise<ProfileSearchResult[
   if (authError) throw authError;
   if (!user) throw new Error("Sign in to discover FLUIXX accounts.");
 
+  const { data: blockRows, error: blockError } = await supabase.from("user_blocks").select("blocked_id");
+  if (blockError) throw blockError;
+  const blockedIds = new Set((blockRows ?? []).map(row => row.blocked_id));
   const { data, error } = await supabase
     .from("profiles")
     .select("id, username, display_name, bio, is_private")
@@ -22,7 +25,7 @@ export async function searchProfiles(term: string): Promise<ProfileSearchResult[
     .neq("id", user.id)
     .limit(20);
   if (error) throw error;
-  return (data ?? []) as ProfileSearchResult[];
+  return ((data ?? []) as ProfileSearchResult[]).filter(profile => !blockedIds.has(profile.id));
 }
 
 export async function getMyFollowStatus(targetUserId: string): Promise<"none" | "pending" | "accepted"> {
@@ -91,4 +94,20 @@ export async function getMyFollowCounts(): Promise<{ followers: number; followin
   if (followers.error) throw followers.error;
   if (following.error) throw following.error;
   return { followers: followers.count ?? 0, following: following.count ?? 0 };
+}
+
+export async function blockUser(targetUserId: string): Promise<void> {
+  const { error } = await supabase.rpc("block_user", { target_user_id: targetUserId });
+  if (error) throw error;
+}
+
+export async function unblockUser(targetUserId: string): Promise<void> {
+  const { error } = await supabase.rpc("unblock_user", { target_user_id: targetUserId });
+  if (error) throw error;
+}
+
+export async function listMyBlockedUsers(): Promise<string[]> {
+  const { data, error } = await supabase.from("user_blocks").select("blocked_id");
+  if (error) throw error;
+  return (data ?? []).map(row => row.blocked_id);
 }
