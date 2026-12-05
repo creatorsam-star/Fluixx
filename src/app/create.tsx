@@ -87,6 +87,7 @@ export default function CreateScreen() {
       if (!response.ok) throw new Error("The edited video could not be read.");
       const blob = await response.blob();
       const mimeType = blob.type?.startsWith("video/") ? blob.type : "video/mp4";
+      if (blob.size > 25 * 1024 * 1024) throw new Error("The edited video is larger than FLUIXX’s 25 MB upload limit. Trim it shorter or lower its resolution and export again.");
       await uploadUserMedia({
         uri: result.uri,
         mimeType,
