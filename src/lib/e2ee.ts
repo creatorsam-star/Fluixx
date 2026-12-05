@@ -4,6 +4,7 @@ import * as SecureStore from "expo-secure-store";
 import {
   createHostedSignalProtocolClient,
   type DefaultSignalProtocolClient,
+  type IdentityAssertionRequest,
 } from "@open-e2ee/signal-protocol-sdk";
 import { expoStore } from "@open-e2ee/signal-protocol-sdk/local/store/expo";
 import { supabase } from "./supabase";
@@ -63,6 +64,15 @@ async function openEncryptedHistory(): Promise<SQLite.SQLiteDatabase> {
       );
       CREATE INDEX IF NOT EXISTS e2ee_messages_conversation_created
         ON e2ee_messages(conversation_id, created_at);
+      CREATE TABLE IF NOT EXISTS e2ee_message_mutations (
+        target_message_id TEXT NOT NULL,
+        conversation_id TEXT NOT NULL,
+        sender_id TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('edit', 'delete')),
+        body TEXT,
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (target_message_id, kind)
+      );
     `);
     return db;
   })().catch(error => {
@@ -100,16 +110,36 @@ async function acceptIncoming(message: {
       "INSERT OR IGNORE INTO e2ee_messages (message_id, conversation_id, sender_id, body, created_at) VALUES (?, ?, ?, ?, ?)",
       message.messageId, wire.conversationId, message.senderId, wire.body, new Date(wire.timestamp).toISOString(),
     );
-  } else if (wire.kind === "edit") {
-    await db.runAsync(
-      "UPDATE e2ee_messages SET body = ?, edited_at = ? WHERE message_id = ? AND conversation_id = ? AND deleted_at IS NULL",
-      wire.body, new Date(wire.timestamp).toISOString(), wire.targetMessageId, wire.conversationId,
+    const pending = await db.getFirstAsync<{ kind: "edit" | "delete"; sender_id: string; body: string | null; created_at: string }>(
+      "SELECT kind, sender_id, body, created_at FROM e2ee_message_mutations WHERE target_message_id = ? AND conversation_id = ? ORDER BY created_at DESC LIMIT 1",
+      message.messageId, wire.conversationId,
     );
+    if (pending?.sender_id === message.senderId) {
+      if (pending.kind === "delete") {
+        await db.runAsync("UPDATE e2ee_messages SET body = NULL, deleted_at = ? WHERE message_id = ?", pending.created_at, message.messageId);
+      } else if (Date.parse(pending.created_at) <= Date.parse(new Date(wire.timestamp).toISOString()) + 15 * 60 * 1000) {
+        await db.runAsync("UPDATE e2ee_messages SET body = ?, edited_at = ? WHERE message_id = ?", pending.body, pending.created_at, message.messageId);
+      }
+      await db.runAsync("DELETE FROM e2ee_message_mutations WHERE target_message_id = ? AND conversation_id = ?", message.messageId, wire.conversationId);
+    }
   } else {
-    await db.runAsync(
-      "UPDATE e2ee_messages SET body = NULL, deleted_at = ? WHERE message_id = ? AND conversation_id = ? AND deleted_at IS NULL",
-      new Date(wire.timestamp).toISOString(), wire.targetMessageId, wire.conversationId,
+    const original = await db.getFirstAsync<{ sender_id: string; created_at: string; deleted_at: string | null }>(
+      "SELECT sender_id, created_at, deleted_at FROM e2ee_messages WHERE message_id = ? AND conversation_id = ?",
+      wire.targetMessageId, wire.conversationId,
     );
+    const changedAt = new Date(wire.timestamp).toISOString();
+    if (!original) {
+      await db.runAsync(
+        "INSERT OR REPLACE INTO e2ee_message_mutations (target_message_id, conversation_id, sender_id, kind, body, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        wire.targetMessageId, wire.conversationId, message.senderId, wire.kind, wire.kind === "edit" ? wire.body : null, changedAt,
+      );
+    } else if (original.sender_id === message.senderId && !original.deleted_at) {
+      if (wire.kind === "delete") {
+        await db.runAsync("UPDATE e2ee_messages SET body = NULL, deleted_at = ? WHERE message_id = ?", changedAt, wire.targetMessageId);
+      } else if (Date.now() - Date.parse(original.created_at) <= 15 * 60 * 1000) {
+        await db.runAsync("UPDATE e2ee_messages SET body = ?, edited_at = ? WHERE message_id = ?", wire.body, changedAt, wire.targetMessageId);
+      }
+    }
   }
   for (const listener of listeners) listener(wire.conversationId);
 }
@@ -120,7 +150,7 @@ export async function startE2EE(onConversationChanged: (conversationId: string) 
   if (!clientPromise) {
     clientPromise = (async () => {
       const storage = await expoStore();
-      const getIdentityAssertion = async (request: Parameters<NonNullable<Parameters<typeof createHostedSignalProtocolClient>[0]["hosted"]>["getIdentityAssertion"]>[0]) => {
+      const getIdentityAssertion = async (request: IdentityAssertionRequest) => {
         const { data: { session }, error: sessionError } = await supabase.auth.getSession();
         if (sessionError || !session?.access_token) throw new Error("Sign in to FLUIXX before enabling encrypted messaging.");
         const response = await fetch(`${supabase.supabaseUrl}/functions/v1/signal-relay-identity`, {
@@ -230,15 +260,14 @@ export async function editE2EEText(conversationId: string, peerRelayUserId: stri
     "SELECT created_at, sender_id, deleted_at FROM e2ee_messages WHERE message_id = ? AND conversation_id = ?",
     messageId, conversationId,
   );
-  if (!row || row.deleted_at || Date.now() - new Date(row.created_at).getTime() > 15 * 60 * 1000) {
+  const client = await clientPromise!;
+  if (!row || row.sender_id !== client.userId || row.deleted_at || Date.now() - new Date(row.created_at).getTime() > 15 * 60 * 1000) {
     throw new Error("This message can no longer be edited.");
   }
-  const client = await clientPromise!;
   const timestamp = Date.now();
   await sendWire(peerRelayUserId, { version: 1, kind: "edit", conversationId, targetMessageId: messageId, body: text, timestamp });
   await db.runAsync("UPDATE e2ee_messages SET body = ?, edited_at = ? WHERE message_id = ?", text, new Date(timestamp).toISOString(), messageId);
   for (const listener of listeners) listener(conversationId);
-  void client;
 }
 
 export async function deleteE2EEText(conversationId: string, peerRelayUserId: string, messageId: string) {
@@ -247,8 +276,8 @@ export async function deleteE2EEText(conversationId: string, peerRelayUserId: st
     "SELECT sender_id, deleted_at FROM e2ee_messages WHERE message_id = ? AND conversation_id = ?",
     messageId, conversationId,
   );
-  if (!row || row.deleted_at) return;
   const client = await clientPromise!;
+  if (!row || row.sender_id !== client.userId || row.deleted_at) return;
   const timestamp = Date.now();
   await sendWire(peerRelayUserId, { version: 1, kind: "delete", conversationId, targetMessageId: messageId, timestamp });
   await db.runAsync("UPDATE e2ee_messages SET body = NULL, deleted_at = ? WHERE message_id = ?", new Date(timestamp).toISOString(), messageId);
