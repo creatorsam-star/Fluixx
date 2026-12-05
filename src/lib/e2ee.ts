@@ -30,6 +30,7 @@ let activeAppUserId: string | null = null;
 let currentProtocolStore: Awaited<ReturnType<typeof expoStore>> | null = null;
 let unbindRelayLifecycle: (() => void) | null = null;
 const listeners = new Set<(conversationId: string) => void>();
+const decryptedAttachmentFiles = new Set<string>();
 
 export const isE2EEConfigured = Boolean(relayUrl);
 
@@ -234,6 +235,10 @@ export async function stopE2EE() {
   clientPromise = null;
   if (client) await client.stop();
   listeners.clear();
+  for (const uri of decryptedAttachmentFiles) {
+    try { const file = new File(uri); if (file.exists) file.delete(); } catch { /* best-effort cache cleanup */ }
+  }
+  decryptedAttachmentFiles.clear();
   if (databasePromise) {
     const db = await databasePromise.catch(() => null);
     databasePromise = null;
@@ -322,10 +327,16 @@ export async function sendE2EEAttachment(
     attachment: { policy: { maxPlaintextSizeBytes: 25 * 1024 * 1024, allowedContentTypes: [mimeType] } },
   });
   const timestamp = Date.now();
-  const result = await client.send(peerRelayUserId, JSON.stringify({
-    version: 1, kind: "attachment", conversationId, mediaType, pointer,
-    caption: caption?.slice(0, 500), timestamp,
-  } satisfies WireMessage));
+  let result;
+  try {
+    result = await client.send(peerRelayUserId, JSON.stringify({
+      version: 1, kind: "attachment", conversationId, mediaType, pointer,
+      caption: caption?.slice(0, 500), timestamp,
+    } satisfies WireMessage));
+  } catch (error) {
+    await client.deleteRemoteAttachment(pointer).catch(() => undefined);
+    throw error;
+  }
   const db = await openEncryptedHistory();
   const createdAt = new Date(result.timestamp || timestamp).toISOString();
   await db.runAsync(
@@ -348,13 +359,19 @@ export async function downloadE2EEAttachment(messageId: string, conversationId: 
     messageId, conversationId,
   );
   if (!row?.media_path) throw new Error("Encrypted attachment metadata is unavailable.");
-  if (row.media_url) return row.media_url;
+  if (row.media_url) {
+    const cached = new File(row.media_url);
+    if (cached.exists) return row.media_url;
+    await db.runAsync("UPDATE e2ee_messages SET media_url = NULL WHERE message_id = ?", messageId);
+  }
   const pointer = JSON.parse(row.media_path) as E2EEAttachmentPointer;
   const downloaded = await client.downloadAttachment(pointer);
   const extension = downloaded.contentType.split("/")[1]?.replace(/[^a-z0-9]/gi, "") || "bin";
-  const file = new File(Paths.cache, `fluixx-e2ee-${messageId}.${extension}`);
+  const safeId = messageId.replace(/[^a-zA-Z0-9_-]/g, "");
+  const file = new File(Paths.cache, `fluixx-e2ee-${safeId}.${extension}`);
   if (!file.exists) file.create({ intermediates: true, overwrite: true });
   await file.write(downloaded.data);
+  decryptedAttachmentFiles.add(file.uri);
   await db.runAsync("UPDATE e2ee_messages SET media_url = ? WHERE message_id = ?", file.uri, messageId);
   return file.uri;
 }
