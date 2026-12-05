@@ -68,7 +68,15 @@ export default function ChatScreen() {
       }
     } catch (error) {
       if (isE2EEConfigured) setE2eeActive(false);
-      Alert.alert("Chat unavailable", error instanceof Error ? error.message : "Please try again.");
+      const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code?: unknown }).code) : "";
+      if (code === "DEVICE_LINK_REQUIRED") {
+        Alert.alert("Link this phone", "This FLUIXX account already has an encrypted device. Link this phone from your primary device before opening encrypted chats.", [
+          { text: "Later", style: "cancel" },
+          { text: "Open device linking", onPress: () => router.push("/e2ee-devices") },
+        ]);
+      } else {
+        Alert.alert("Chat unavailable", error instanceof Error ? error.message : "Please try again.");
+      }
     } finally { setLoading(false); }
   }, [id, e2eeListener]);
 
