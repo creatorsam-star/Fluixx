@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
-import { isSupabaseConfigured, supabase } from "../lib/supabase";
+import { supabase } from "../lib/supabase";
 
 export default function AuthScreen() {
   const [mode, setMode] = useState<"login" | "signup">("signup");
@@ -11,8 +11,7 @@ export default function AuthScreen() {
   const [busy, setBusy] = useState(false);
 
   async function submit() {
-    if (!supabase) return;
-    if (!email.trim() || password.length < 8) {
+    if (!email.trim() || !/^\S+@\S+\.\S+$/.test(email.trim()) || password.length < 8) {
       Alert.alert("Check your details", "Enter a valid email and a password with at least 8 characters.");
       return;
     }
@@ -26,7 +25,7 @@ export default function AuthScreen() {
         });
         if (error) throw error;
         if (data.session) router.replace("/profile");
-        else Alert.alert("Check your email", "Confirm your email address, then return to FLUIXX and sign in.");
+        else Alert.alert("Verify your email", "We've created your account request. Confirm your email, then return here and sign in to finish your profile.");
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email: email.trim().toLowerCase(),
@@ -42,24 +41,36 @@ export default function AuthScreen() {
     }
   }
 
+  async function resetPassword() {
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+      Alert.alert("Enter your email", "Type your account email above first.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase());
+      if (error) throw error;
+      Alert.alert("Password reset requested", "If the address belongs to an account, Supabase will send password-reset instructions.");
+    } catch (error) {
+      Alert.alert("Unable to request reset", error instanceof Error ? error.message : "Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <View style={s.card}>
         <Text style={s.brand}>FLUIXX</Text>
         <Text style={s.tagline}>Connect. Create. Share. Experience.</Text>
         <Text style={s.title}>{mode === "signup" ? "Create your account" : "Welcome back"}</Text>
-        {!isSupabaseConfigured ? (
-          <View style={s.warning}>
-            <Text style={s.warningTitle}>Backend connection not set up</Text>
-            <Text style={s.muted}>The account screens are ready, but registration and login will work only after a dedicated FLUIXX backend is connected. No other project's database is being used.</Text>
-          </View>
-        ) : null}
         {mode === "signup" ? <TextInput value={displayName} onChangeText={setDisplayName} placeholder="Display name" placeholderTextColor="#778098" style={s.input} maxLength={40} /> : null}
         <TextInput value={email} onChangeText={setEmail} placeholder="Email address" placeholderTextColor="#778098" style={s.input} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
         <TextInput value={password} onChangeText={setPassword} placeholder="Password (8+ characters)" placeholderTextColor="#778098" style={s.input} secureTextEntry autoCapitalize="none" />
-        <Pressable onPress={submit} disabled={busy || !isSupabaseConfigured} style={[s.button, (!isSupabaseConfigured || busy) && s.disabled]}>
+        <Pressable onPress={submit} disabled={busy} style={[s.button, busy && s.disabled]}>
           {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.buttonText}>{mode === "signup" ? "Create account" : "Sign in"}</Text>}
         </Pressable>
+        {mode === "login" ? <Pressable onPress={resetPassword} disabled={busy} style={s.switch}><Text style={s.switchText}>Forgot password?</Text></Pressable> : null}
         <Pressable onPress={() => setMode(mode === "signup" ? "login" : "signup")} style={s.switch}>
           <Text style={s.switchText}>{mode === "signup" ? "Already have an account? Sign in" : "New to FLUIXX? Create an account"}</Text>
         </Pressable>
@@ -82,8 +93,5 @@ const s = StyleSheet.create({
   switch:{alignItems:"center",padding:15},
   switchText:{color:"#C4B5FD",fontSize:12,fontWeight:"600"},
   preview:{alignItems:"center",padding:9},
-  previewText:{color:"#8994AC",fontSize:11},
-  warning:{backgroundColor:"#29213B",borderRadius:12,padding:13,marginBottom:14},
-  warningTitle:{color:"#D9CEFF",fontSize:12,fontWeight:"800",marginBottom:5},
-  muted:{color:"#B1AAC8",fontSize:11,lineHeight:17}
+  previewText:{color:"#8994AC",fontSize:11}
 });
