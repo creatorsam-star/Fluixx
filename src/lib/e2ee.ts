@@ -334,15 +334,10 @@ export async function sendE2EEAttachment(
   });
   const timestamp = Date.now();
   let result: Awaited<ReturnType<DefaultSignalProtocolClient["send"]>>;
-  try {
-    result = await client.send(peerRelayUserId, JSON.stringify({
-      version: 1, kind: "attachment", conversationId, mediaType, pointer,
-      caption: caption?.slice(0, 500), timestamp,
-    } satisfies WireMessage));
-  } catch (error) {
-    await client.deleteRemoteAttachment(pointer).catch(() => undefined);
-    throw error;
-  }
+  result = await client.send(peerRelayUserId, JSON.stringify({
+    version: 1, kind: "attachment", conversationId, mediaType, pointer,
+    caption: caption?.slice(0, 500), timestamp,
+  } satisfies WireMessage));
   const db = await openEncryptedHistory();
   const createdAt = new Date(result.timestamp || timestamp).toISOString();
   await db.runAsync(
@@ -372,7 +367,9 @@ export async function downloadE2EEAttachment(messageId: string, conversationId: 
   }
   const pointer = JSON.parse(row.media_path) as E2EEAttachmentPointer;
   const downloaded = await client.downloadAttachment(pointer);
-  const extension = downloaded.contentType.split("/")[1]?.replace(/[^a-z0-9]/gi, "") || "bin";
+  const extension = downloaded.contentType === "video/quicktime" ? "mov"
+    : downloaded.contentType === "audio/mp4" ? "m4a"
+    : downloaded.contentType.split("/")[1]?.replace(/[^a-z0-9]/gi, "") || "bin";
   const safeId = messageId.replace(/[^a-zA-Z0-9_-]/g, "");
   const file = new File(Paths.cache, `fluixx-e2ee-${safeId}.${extension}`);
   if (!file.exists) file.create({ intermediates: true, overwrite: true });
