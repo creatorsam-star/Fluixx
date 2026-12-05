@@ -20,7 +20,7 @@ FLUIXX is being built Android-first with a **$0 startup budget**. Free-tier serv
 
 ## Stage 4 — Social graph — CORE FOUNDATIONS IMPLEMENTED
 - Search, follow requests, followers/following, blocking/unblocking and user reports.
-- Moderator review, mute controls and additional creator interactions remain.
+- Mute controls and additional creator interactions remain; report review is handled in Stage 7.
 
 ## Stage 5 — Messaging — IMPLEMENTED; DEVICE TESTING PENDING
 - Direct/group conversations, text, image/video attachments, voice notes, realtime/poll fallback and chat push sender.
@@ -30,13 +30,15 @@ FLUIXX is being built Android-first with a **$0 startup budget**. Free-tier serv
 - Feed, Stories with 24-hour expiry, full-screen Story viewer, likes, comments, media playback and basic creator insights/settings.
 - Close-friends lists, highlights, replies, saves, reposts, playlists, ranking/pagination and full moderation remain.
 
-## Stage 7 — Safety and reliability — BASELINE IMPLEMENTED
-- In-app notifications for follows/likes/comments, private notification access, mark-read controls and server-generated events.
+## Stage 7 — Safety and reliability — IMPLEMENTATION COMPLETE; DEVICE ACCEPTANCE PENDING
+- In-app notifications for follows/likes/comments, private notification access and mark-read controls.
 - Database write throttles for posts, comments, messages, follows and reports.
-- Reporting submission, staff-only moderation queue and moderation audit trail exist. Staff access requires a trusted app_metadata role claim.
-- Account export/deletion, appeals and full anti-spam monitoring remain.
-- Moderator queue/audit, account export/deletion, private notification controls and database write throttles are implemented. Appeals, staff suspension/content-takedown workflows, backup/restore exercises, full anti-spam monitoring and device acceptance tests remain.
-- See [Stage 7](STAGE_7_SAFETY_RELIABILITY.md).
+- Report submission, trusted staff moderation queue and audit trail.
+- Account data export and permanent account deletion.
+- Social mutation RPC security hardened; Supabase security advisor returned zero findings.
+- Remaining external validation: assign the first moderator, test export/deletion with test accounts, verify rate limits and RLS with two accounts, configure/test push delivery and complete Android device acceptance.
+- Advanced appeals, account suspension/content-takedown workflows and full anti-spam monitoring are later hardening tasks.
+- See [Stage 7](STAGE_7_SAFETY_RELIABILITY.md) and [staff setup](STAFF_SETUP.md).
 
 ## Stage 8 — Premium and advanced features — NOT STARTED
 - Subscription entitlements and launch promotions.
