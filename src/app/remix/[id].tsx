@@ -137,18 +137,7 @@ export default function RemixRecordingScreen() {
   return (
     <View style={styles.screen}>
       <Text style={styles.heading}>{isStitch ? "Stitch a response" : "Record your duet"}</Text>
-      <Text style={styles.muted}>{isStitch ? "The first five seconds of the original will be followed by your response in one video." : "The original and your camera appear together while you record."}</Text>  function stopRecording() {
-    if (recording) camera.current?.stopRecording();
-  }
-
-  if (loading || !sourceUrl) {
-    return <View style={styles.center}><ActivityIndicator color="#A78BFA" /><Text style={styles.muted}>Loading original video…</Text></View>;
-  }
-
-  return (
-    <View style={styles.screen}>
-      <Text style={styles.heading}>{isStitch ? "Stitch a response" : "Record your duet"}</Text>
-      <Text style={styles.muted}>{isStitch ? "Watch the original, then record your own continuation." : "The original and your camera appear together while you record."}</Text>
+      <Text style={styles.muted}>{isStitch ? "The first five seconds of the original will be followed by your response in one video." : "The original and your camera appear together while you record."}</Text>
       <View style={styles.stage}>
         <View style={styles.sourcePane}>
           <SourcePreview uri={sourceUrl} />
