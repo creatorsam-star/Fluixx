@@ -4,7 +4,8 @@ This document separates implemented foundations from features that must not be a
 
 ## Implemented in this milestone
 
-- Duet/stitch response capture route: plays the original video above a live camera preview, records a response (up to 60 seconds), uploads it to the signed-in user's private media storage, and publishes a post linked to the original through `posts.remix_of`.
+- Duet response capture route: plays the original above a live camera preview, records a response (up to 60 seconds), uploads it to the signed-in user's private media storage, and publishes a linked response through `posts.remix_of`. A final split-screen duet render is still outstanding.
+- Stitch export now downloads the original, trims its first five seconds, compresses both source and response locally to 720px, concatenates them into one video with the native MediaToolkit engine, then uploads the combined result with original-post attribution. The source and response must have matching portrait/landscape orientation; a full source-segment picker and soundtrack mixing controls are still outstanding.
 - Feed shows Duet and Stitch actions only on video posts.
 - Native video editor is mounted in the Create screen and uses the native editor for trimming, crop, cover, filters, adjustments, speed, text, stickers and drawing. Exports are compressed before upload and still obey the 25 MiB file cap.
 - Supabase performance remediation: indexes added for 13 foreign keys; moderator RLS predicates use scalar subqueries; overlapping report SELECT policies were consolidated.
@@ -13,21 +14,21 @@ This document separates implemented foundations from features that must not be a
 
 ### Duet/stitch limitation
 
-The current response recorder saves a separate response video with attribution. It does **not** yet render the original and response into one split-screen video, mix the original soundtrack, or concatenate a selected source segment and response into one final file. Those require a native multi-track compositor on Android and iOS. Do not market this as finished TikTok-style compositing.
+Stitch now renders one sequential video (first five seconds of source, then the response) on-device. It does not yet provide a user-selected source segment. Duet still records a linked response separately; it does **not** render both tracks into a single split-screen file or mix the original soundtrack. That requires a native multi-track compositor on Android and iOS. Do not market duet as finished TikTok-style compositing.
 
 ## Not yet implemented
 
 ### Snapchat AR lenses
-A true lens system needs real-time face landmark tracking, a GPU/rendering pipeline, effect assets, device-specific performance tuning, and camera privacy controls. Basic stickers or static overlays are not AR face lenses. Do not expose a fake lens toggle as a working feature.
+The camera-effects screen now uses an on-device face detector/tracker (Google ML Kit on Android and Apple Vision on iOS) and landmark overlays, plus selectable color treatments. This is a real face-tracking camera foundation, not a Snapchat-grade 3D lens system: face-mesh deformation, animated 3D assets, occlusion, hand tracking, lens authoring/marketplace, and GPU performance tuning remain outstanding. The native module requires a development build; Expo Go is not supported.
 
 ### Voice/video calls and live streaming
-Transport foundation now uses the LiveKit React Native SDK and a deployed `livekit-token` Supabase Edge Function. The function validates the signed-in user, checks call participants or live-room host/member status, and issues a 10-minute room token with publish permissions scoped to the role. The app has call initiation controls, a LiveKit room screen, and a Go Live flow. Native media still requires a configured LiveKit server. Set `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` as Supabase Edge Function secrets; never put these values in the app or GitHub. Until those secrets point to a real LiveKit server, the function deliberately returns a setup error and calls/live streams cannot connect. Incoming-call notification/acceptance flow, call lifecycle cleanup, background call handling, and physical-device verification remain outstanding. Cloud media relay or self-hosting needs infrastructure and may incur cost; no paid service has been enabled.
+The app now has LiveKit React Native client integration, a deployed `livekit-token` Supabase Edge Function, call initiation from direct chats, incoming-call push notifications, an inbox answer/decline flow, call end-state updates, live-room creation, live discovery, viewer join/leave, and host end-broadcast controls. The token issuer validates the signed-in user and checks call participants or live-room host/member status before issuing a 10-minute scoped token. Native media still requires a configured LiveKit server. Set `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` as Supabase Edge Function secrets; never put these values in the app or GitHub. Until those secrets point to a real LiveKit server, calls and live streams cannot connect. Push delivery, two-account call handoff, background/locked-screen behavior, network recovery, and physical-device verification remain outstanding. Cloud media relay or self-hosting needs infrastructure and may incur cost; no paid service has been enabled.
 
 ### End-to-end encrypted messaging
 Current FLUIXX chat is not E2EE. A safe implementation requires a reviewed protocol (for example, Matrix Olm/Megolm or MLS), per-device identity keys, authenticated key exchange, device verification, key rotation/recovery, encrypted attachments, and migration away from plaintext message bodies. Push notifications must not leak plaintext. Do not roll custom cryptography or display an E2EE badge until independently reviewed and tested.
 
 ### Advanced AI
-No AI provider key or on-device model is configured. Keep AI optional and privacy-preserving. The zero-budget path is local/on-device inference where practical; remote model calls require an explicit provider, quotas, and cost review. Never send private chats or media to a model without informed opt-in.
+An optional FLUIXX AI Studio now uses React Native ExecuTorch with a local 1.2B language model for captions, hashtags, caption rewrites, video ideas, and creator plans. Inference is on-device; no API key or per-request cloud bill is needed. The model must be downloaded to the phone and needs storage, data/Wi-Fi, a compatible native build, and supported hardware. The current runtime target is Android 13+ or iOS 17+; Android 12 devices (including the user's current phone) are not supported by this LLM runtime. Vision, speech transcription, recommendations, safety moderation, and advanced editing models remain outstanding. Never send private chats or media to a model without informed opt-in.
 
 ## Security and performance verification
 
@@ -44,7 +45,8 @@ No AI provider key or on-device model is configured. Keep AI optional and privac
 
 ### Required before public release
 - Two-account and two-device tests for calls, messaging, private accounts, blocks, stories, close friends, and media access.
-- LiveKit server setup, token issuance with configured secrets, incoming-call alert/acceptance, and call cleanup.
+- LiveKit server setup with configured secrets, then two-account call and live-stream acceptance, call cleanup, reconnect, and background tests.
+- Duet split-screen compositor and soundtrack mix; stitch source-segment selection.
 - RLS negative tests proving one user cannot read another user's private media, messages, receipts, keys, or call rooms.
 - E2EE cryptographic review, device-change/recovery tests, and attachment encryption tests.
 - Android low/mid/high-tier device tests, network-loss/reconnect tests, thermal/battery checks, memory profiling during long feeds, and video export stress tests.
@@ -56,4 +58,12 @@ Passing static CI and Supabase advisors is not a penetration test, a load test, 
 
 ## LiveKit setup blocker
 
-The `livekit-token` Edge Function is deployed with JWT verification enabled. Configure the three LiveKit secrets in Supabase Edge Function secrets before testing media. A LiveKit Cloud project or a self-hosted LiveKit server is required; a self-hosted server still needs a reachable host, UDP/TCP networking, TLS, and TURN for reliable mobile connectivity. No paid plan or server was activated by this implementation.
+The `livekit-token` and `send-call-push` Edge Functions are deployed with JWT verification enabled. Configure the three LiveKit secrets in Supabase Edge Function secrets before testing media. A LiveKit Cloud project or a self-hosted LiveKit server is required; a self-hosted server still needs a reachable host, UDP/TCP networking, TLS, and TURN for reliable mobile connectivity. No paid plan or server was activated by this implementation.
+
+
+## Feature implementation notes (2026-12-05)
+
+- Stitch uses the native `react-native-media-toolkit` AVFoundation/Media3 pipeline. It compresses the original segment and response locally before concatenation. Native export must be verified on physical Android and iOS devices, including mixed codecs, missing audio, orientation, and 25 MB limits.
+- Face tracking uses `@rbayuokt/expo-face-vision` 0.1.x. Its release is pre-1.0; validate Android and iOS builds and device-specific camera orientation before shipping broadly.
+- On-device AI uses `react-native-executorch` and `react-native-blob-util`. First-run model download is large and device support is not universal. The current user's Android 12 phone cannot run the bundled LLM model.
+- Chat E2EE remains deliberately disabled. The current chat still stores plaintext `body` values. A candidate community React Native libsignal wrapper is not an official Signal distribution, is AGPL-licensed, and requires the app to implement persistent identity/session/prekey stores; it has not passed independent review. Do not label chat encrypted until a supported, reviewed Signal/MLS integration and key lifecycle are complete.
