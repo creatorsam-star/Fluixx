@@ -29,7 +29,7 @@ A project owner must assign the trusted `role: moderator` claim to a staff user'
 - Push delivery still depends on EAS project configuration, Android credentials and physical-device tests.
 - Android accessibility, low-end device, offline/retry and two-account acceptance tests remain outstanding.
 - Messaging is not end-to-end encrypted.
-- Security advisor warnings for existing SECURITY DEFINER RPC functions need individual review; they are not automatically cleared by this stage.
+- Social mutation SECURITY DEFINER implementations now live in the unexposed `private` schema. Public RPC entry points are SECURITY INVOKER wrappers. The Supabase security advisor returned zero findings after this change.
 
 ## Validation checklist
 
