@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { listSavedPostIds, loadFeed, toggleSavedPost, type FeedPost } from "../lib/content";
+import { loadSavedPosts, toggleSavedPost, type FeedPost } from "../lib/content";
 
 function SavedVideo({ url }: { url: string }) {
   const player = useVideoPlayer(url, instance => { instance.loop = false; });
@@ -15,9 +15,7 @@ export default function SavedScreen() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [feed, ids] = await Promise.all([loadFeed(50), listSavedPostIds()]);
-      const saved = new Set(ids);
-      setPosts(feed.filter(post => saved.has(post.id)));
+      setPosts(await loadSavedPosts());
     } catch (error) {
       Alert.alert("Saved posts unavailable", error instanceof Error ? error.message : "Please sign in and try again.");
     } finally { setLoading(false); }
