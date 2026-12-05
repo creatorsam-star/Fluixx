@@ -5,6 +5,7 @@ import { supabase } from "../lib/supabase";
 import { getMyProfile, saveMyProfile } from "../lib/profile";
 import { getMyFollowCounts, listMyBlockedUsers, unblockUser } from "../lib/social";
 import { registerPushNotifications } from "../lib/push";
+import { isE2EEConfigured, registerE2EERelayPushWake } from "../lib/e2ee";
 
 export default function ProfileScreen() {
   const [loading, setLoading] = useState(true);
@@ -92,8 +93,13 @@ export default function ProfileScreen() {
   }
 
   async function enableNotifications() {
-    try { await registerPushNotifications(); Alert.alert("Notifications enabled", "This device is registered for FLUIXX notifications. Delivery will work after the secure notification sender and Expo credentials are configured."); }
-    catch (error) { Alert.alert("Notification setup", error instanceof Error ? error.message : "Please try again."); }
+    try {
+      const token = await registerPushNotifications();
+      if (isE2EEConfigured) await registerE2EERelayPushWake(token);
+      Alert.alert("Notifications enabled", isE2EEConfigured
+        ? "This device is registered for FLUIXX notifications and generic encrypted-message wake delivery."
+        : "This device is registered for FLUIXX notifications. Encrypted-message wake delivery becomes available after the Relay is configured.");
+    } catch (error) { Alert.alert("Notification setup", error instanceof Error ? error.message : "Please try again."); }
   }
 
   async function unblock(id: string) {
