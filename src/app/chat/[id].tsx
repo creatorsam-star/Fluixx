@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { Stack, router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioPlayer, useAudioRecorder, useAudioRecorderState } from "expo-audio";
 import { listMessages, sendMediaMessage, sendTextMessage, type ChatMessage } from "../../lib/messaging";
@@ -76,6 +76,24 @@ export default function ChatScreen() {
     }, 1400);
   }
 
+  async function startCall(kind: "audio" | "video") {
+    if (!id || !myId) return;
+    try {
+      const { data: members, error: membersError } = await supabase
+        .from("conversation_members").select("user_id").eq("conversation_id", id);
+      if (membersError) throw membersError;
+      const other = (members ?? []).find(row => row.user_id !== myId);
+      if (!other) throw new Error("A direct conversation participant was not found.");
+      const { data: call, error } = await supabase.from("call_sessions").insert({
+        conversation_id: id, caller_id: myId, callee_id: other.user_id, call_type: kind, status: "ringing",
+      }).select("id").single();
+      if (error) throw error;
+      router.push({ pathname: "/livekit/[type]/[id]", params: { type: "call", id: call.id, media: kind } });
+    } catch (error) {
+      Alert.alert("Could not start call", error instanceof Error ? error.message : "Please try again.");
+    }
+  }
+
   async function send() {
     if (!id || !draft.trim() || sending) return;
     setSending(true);
@@ -121,7 +139,9 @@ export default function ChatScreen() {
 
   return (
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={90}>
-      <Stack.Screen options={{ title: "FLUIXX Chat", headerStyle: { backgroundColor: "#080B14" }, headerTintColor: "#fff" }} />
+      <Stack.Screen options={{ title: "FLUIXX Chat", headerStyle: { backgroundColor: "#080B14" }, headerTintColor: "#fff",
+        headerRight: () => <View style={{flexDirection:"row",gap:14}}><Pressable onPress={()=>void startCall("audio")}><Text style={{color:"#C4B5FD",fontWeight:"800"}}>☎</Text></Pressable><Pressable onPress={()=>void startCall("video")}><Text style={{color:"#C4B5FD",fontWeight:"800"}}>▣</Text></Pressable></View>
+      }} />
       {loading ? <ActivityIndicator color="#A78BFA" style={{ flex: 1 }} /> : (
         <FlatList style={s.list} contentContainerStyle={s.messages} data={messages} keyExtractor={item => item.id}
           ListHeaderComponent={typingUser ? <Text style={s.typing}>Someone is typing…</Text> : null}
