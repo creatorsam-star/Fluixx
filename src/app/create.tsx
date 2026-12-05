@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleShe
 import * as ImagePicker from "expo-image-picker";
 import { VideoEditor } from "@dahab-tech/react-native-media-editor/videoEditor";
 import { trimVideo } from "@dahab-tech/react-native-media-editor";
-import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, router } from "expo-router";
 import { createMyMediaUrl, deleteMyMedia, listMyMedia, uploadUserMedia, type UserMedia } from "../lib/media";
 import { supabase } from "../lib/supabase";
 import { publishPost, publishStory } from "../lib/content";
@@ -137,6 +137,7 @@ export default function CreateScreen() {
       </Modal>
       <ScrollView style={s.screen} contentContainerStyle={s.content}>
       <Text style={s.title}>Create</Text>
+      <Pressable style={s.lensButton} onPress={() => router.push("/lenses")}><Text style={s.buttonText}>✨ Open face-tracking camera effects</Text></Pressable>
       <Text style={s.copy}>{remixOf ? "Create a response using your own media. The original creator will be credited." : "Choose a photo or video to save in your private FLUIXX media library."}</Text>
       <TextInput value={caption} onChangeText={setCaption} placeholder="Write a caption (optional)" placeholderTextColor="#778098" style={s.input} maxLength={500} multiline />
       <View style={s.row}>
@@ -188,6 +189,7 @@ export default function CreateScreen() {
 }
 
 const s = StyleSheet.create({
+  lensButton:{backgroundColor:"#27213F",borderColor:"#7657D8",borderWidth:1,padding:14,borderRadius:12,alignItems:"center",marginTop:14,marginBottom:8},
   editorScreen:{flex:1,backgroundColor:"#080B14"},editorBusy:{position:"absolute",left:0,right:0,bottom:30,alignItems:"center",gap:8,backgroundColor:"#111827",padding:14},
   screen: { flex: 1, backgroundColor: "#080B14" },
   content: { padding: 22, paddingTop: 34, paddingBottom: 40 },
