@@ -133,6 +133,7 @@ export default function ProfileScreen() {
       <Text style={s.email}>{email}</Text>
       <Pressable style={s.creatorButton} onPress={() => router.push("/creator")}><Text style={s.creatorButtonText}>Open Creator Studio ↗</Text></Pressable>
       <Pressable style={s.creatorButton} onPress={() => router.push("/saved")}><Text style={s.creatorButtonText}>Saved posts ▣</Text></Pressable>
+      <Pressable style={s.creatorButton} onPress={() => router.push("/close-friends")}><Text style={s.creatorButtonText}>Manage Close Friends ◉</Text></Pressable>
       <Pressable style={s.premiumButton} onPress={() => router.push("/premium")}><Text style={s.creatorButtonText}>FLUIXX Premium ✦</Text></Pressable>
       <View style={s.actionRow}><Pressable style={s.notificationButton} onPress={() => router.push("/notifications")}><Text style={s.notificationText}>View notifications</Text></Pressable><Pressable style={s.notificationButton} onPress={() => void enableNotifications()}><Text style={s.notificationText}>Enable push</Text></Pressable></View>
       {isModerator ? <Pressable style={s.moderationButton} onPress={() => router.push("/moderation")}><Text style={s.notificationText}>Open moderation queue</Text></Pressable> : null}
