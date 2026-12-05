@@ -116,6 +116,7 @@ export default function ProfileScreen() {
       <Text style={s.title}>{hasProfile ? "Edit your profile" : "Finish your profile"}</Text>
       <Text style={s.email}>{email}</Text>
       <Pressable style={s.creatorButton} onPress={() => router.push("/creator")}><Text style={s.creatorButtonText}>Open Creator Studio ↗</Text></Pressable>
+      <Pressable style={s.premiumButton} onPress={() => router.push("/premium")}><Text style={s.creatorButtonText}>FLUIXX Premium ✦</Text></Pressable>
       <View style={s.actionRow}><Pressable style={s.notificationButton} onPress={() => router.push("/notifications")}><Text style={s.notificationText}>View notifications</Text></Pressable><Pressable style={s.notificationButton} onPress={() => void enableNotifications()}><Text style={s.notificationText}>Enable push</Text></Pressable></View>
       {isModerator ? <Pressable style={s.moderationButton} onPress={() => router.push("/moderation")}><Text style={s.notificationText}>Open moderation queue</Text></Pressable> : null}
       <View style={s.stats}><Pressable style={s.stat} onPress={() => router.push("/connections?type=followers")}><Text style={s.statNumber}>{followCounts.followers}</Text><Text style={s.statLabel}>Followers</Text></Pressable><Pressable style={s.stat} onPress={() => router.push("/connections?type=following")}><Text style={s.statNumber}>{followCounts.following}</Text><Text style={s.statLabel}>Following</Text></Pressable></View>
@@ -152,6 +153,7 @@ const s=StyleSheet.create({
   note:{color:"#69748D",fontSize:10,marginTop:15,textAlign:"center",lineHeight:16},
   privacyRow:{width:"100%",flexDirection:"row",alignItems:"center",gap:14,backgroundColor:"#111827",borderColor:"#303A50",borderWidth:1,borderRadius:13,padding:14,marginTop:2,marginBottom:10},
   stats:{flexDirection:"row",gap:36,marginBottom:18},
+  premiumButton:{backgroundColor:"#211A42",borderWidth:1,borderColor:"#5944A8",borderRadius:12,paddingVertical:11,paddingHorizontal:18,marginBottom:12},
   creatorButton:{backgroundColor:"#211A42",borderWidth:1,borderColor:"#5944A8",borderRadius:12,paddingVertical:11,paddingHorizontal:18,marginBottom:16},
   creatorButtonText:{color:"#D6CCFF",fontSize:12,fontWeight:"800"},
   actionRow:{flexDirection:"row",gap:8,marginBottom:15},
