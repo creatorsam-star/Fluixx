@@ -73,6 +73,19 @@ Deno.serve(async (req: Request) => {
       fetchAllRows(admin.from("messages").select("*").in("conversation_id", conversationIds).order("created_at", { ascending: true }).order("id", { ascending: true })),
     ]) : [{ data: [], error: null }, { data: [], error: null }];
     if (conversations.error || messages.error) return json({ error: "Conversation data could not be exported. Please retry." }, 500);
+    const ownStoryIds = (stories.data ?? []).map((row: any) => row.id);
+    const sentMessageIds = (messages.data ?? []).filter((row: any) => row.sender_id === user.id).map((row: any) => row.id);
+    const [viewsOnOwnStories, receiptsOnSentMessages] = await Promise.all([
+      ownStoryIds.length
+        ? fetchAllRows(admin.from("story_views").select("*").in("story_id", ownStoryIds).order("viewed_at", { ascending: true }).order("story_id", { ascending: true }).order("viewer_id", { ascending: true }))
+        : Promise.resolve({ data: [], error: null }),
+      sentMessageIds.length
+        ? fetchAllRows(admin.from("message_receipts").select("*").in("message_id", sentMessageIds).order("read_at", { ascending: true }).order("message_id", { ascending: true }).order("recipient_id", { ascending: true }))
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (viewsOnOwnStories.error || receiptsOnSentMessages.error) {
+      return json({ error: "Some engagement and message receipt data could not be exported. Please retry." }, 500);
+    }
     return json({
       product: "FLUIXX",
       exported_at: new Date().toISOString(),
@@ -95,8 +108,10 @@ Deno.serve(async (req: Request) => {
       saved_posts: saved.data,
       feed_activity: feedEvents.data,
       stories_viewed: storyViews.data,
+      views_on_your_stories: viewsOnOwnStories.data,
       close_friends_relationships: closeFriends.data,
       message_read_receipts: receipts.data,
+      read_receipts_on_messages_you_sent: receiptsOnSentMessages.data,
       chat_streaks: streaks.data,
       calls: calls.data,
       live_rooms_hosted: liveRooms.data,
