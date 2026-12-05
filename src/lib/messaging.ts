@@ -198,7 +198,10 @@ export async function sendMediaMessage(conversationId: string, uri: string, mime
     media_path: path, body: null,
   }).select("id").single();
   if (error) {
-    await supabase.storage.from("user-media").remove([path]);
+    const { error: cleanupError } = await supabase.storage.from("user-media").remove([path]);
+    if (cleanupError) {
+      throw new Error(`The message could not be saved, and attachment cleanup also failed. The uploaded file may remain in your private storage. Please retry or contact support. Original error: ${error.message}`);
+    }
     throw error;
   }
   await supabase.functions.invoke("send-chat-push", { body: { message_id: data.id } }).catch(() => undefined);
