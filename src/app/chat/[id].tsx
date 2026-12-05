@@ -50,7 +50,7 @@ export default function ChatScreen() {
         event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${id}`,
       }, () => { void load(); })
       .on("broadcast", { event: "typing" }, ({ payload }) => {
-        if (payload?.user_id && payload.user_id !== myId) {
+        if (myId && payload?.user_id && payload.user_id !== myId) {
           setTypingUser(Boolean(payload.typing));
         }
       }).subscribe();
@@ -63,7 +63,7 @@ export default function ChatScreen() {
       channelRef.current = null;
       void supabase.removeChannel(channel);
     };
-  }, [id, load]);
+  }, [id, load, myId]);
 
   function updateDraft(value: string) {
     setDraft(value);
