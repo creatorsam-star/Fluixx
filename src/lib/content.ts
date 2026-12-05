@@ -215,3 +215,39 @@ export async function listSavedPostIds(): Promise<string[]> {
   if (error) throw error;
   return (data ?? []).map(row => row.post_id);
 }
+
+export async function loadSavedPosts(): Promise<FeedPost[]> {
+  const userId = await currentUserId();
+  const { data: savedRows, error: savedError } = await supabase.from("saved_posts")
+    .select("post_id,created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(500);
+  if (savedError) throw savedError;
+  const savedIds = (savedRows ?? []).map(row => row.post_id);
+  if (!savedIds.length) return [];
+  const { data: rows, error } = await supabase.from("posts")
+    .select("id,author_id,media_path,media_type,caption,visibility,created_at")
+    .in("id", savedIds);
+  if (error) throw error;
+  const byId = new Map((rows ?? []).map(row => [row.id, row]));
+  const ordered = savedIds.map(id => byId.get(id)).filter(Boolean) as any[];
+  const authorIds = [...new Set(ordered.map(row => row.author_id))];
+  const postIds = ordered.map(row => row.id);
+  const [profilesResult, likesResult, commentsResult] = await Promise.all([
+    supabase.from("profiles").select("id,username,display_name").in("id", authorIds),
+    supabase.from("post_likes").select("post_id,user_id").in("post_id", postIds),
+    supabase.from("post_comments").select("post_id").in("post_id", postIds),
+  ]);
+  if (profilesResult.error) throw profilesResult.error;
+  if (likesResult.error) throw likesResult.error;
+  if (commentsResult.error) throw commentsResult.error;
+  const profiles = new Map((profilesResult.data ?? []).map(profile => [profile.id, profile]));
+  return Promise.all(ordered.map(async row => {
+    let mediaUrl: string | undefined;
+    try { mediaUrl = await signedMedia(row.media_path); } catch { /* private or removed media */ }
+    const likes = (likesResult.data ?? []).filter(item => item.post_id === row.id);
+    return {
+      ...row, author: profiles.get(row.author_id) ?? null, mediaUrl,
+      likeCount: likes.length, likedByMe: likes.some(item => item.user_id === userId),
+      commentCount: (commentsResult.data ?? []).filter(item => item.post_id === row.id).length,
+    } as FeedPost;
+  }));
+}
