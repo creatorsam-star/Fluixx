@@ -1,3 +1,4 @@
+drop policy if exists "users register their own e2ee account" on public.e2ee_accounts;
 drop policy if exists "users can read their own e2ee account" on public.e2ee_accounts;
 create policy "users can read their own e2ee account"
 on public.e2ee_accounts for select to authenticated
