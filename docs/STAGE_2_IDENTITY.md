@@ -35,3 +35,11 @@ The mobile app contains only the Supabase publishable key, which is intended for
 - Test registration, verification, login, session restoration, sign-out, reset flow, duplicate usernames, invalid inputs, and cross-user access denial.
 - Run CI and Android device checks.
 - Add private-account/follow-approval policies only when their complete privacy model is implemented.
+
+
+## Email deep-link completion added
+- Sign-up email confirmation and password reset now use the `fluixx://auth-callback` app route.
+- The callback exchanges the received access and refresh tokens for a Supabase session.
+- Password recovery displays a new-password form and calls `auth.updateUser`.
+- Before testing, add `fluixx://auth-callback` to Supabase Authentication → URL Configuration → Redirect URLs. This dashboard allowlist step is still manual because the connected Supabase actions do not expose Auth URL configuration.
+- Real email delivery, callback behavior on a built Android app, expired-link handling and recovery tests remain outstanding.
