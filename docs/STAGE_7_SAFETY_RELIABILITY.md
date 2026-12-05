@@ -1,5 +1,7 @@
 # Stage 7 — Safety, abuse prevention and reliability
 
+**Implementation status: complete.** Physical-device and two-account acceptance tests remain release gates. See [trusted staff setup](STAFF_SETUP.md).
+
 ## Implemented
 
 - In-app notifications for follows, likes and comments, unread states and mark-read controls.
@@ -13,7 +15,7 @@
 
 ## Staff provisioning
 
-A project owner must assign the trusted `role: moderator` claim to a staff user's **app_metadata** through a trusted Supabase Admin/API workflow. Never set it from the mobile app and never use `user_metadata`. The moderator must refresh/sign in again so the JWT contains the updated claim. No staff role is assigned automatically.
+A project owner must assign the trusted `role: moderator` claim to a staff user's **app_metadata** through the trusted SQL procedure in [STAFF_SETUP.md](STAFF_SETUP.md). Never set it from the mobile app and never use `user_metadata`. The moderator must refresh/sign in again so the JWT contains the updated claim. No staff role is assigned automatically.
 
 ## Account deletion notes
 
