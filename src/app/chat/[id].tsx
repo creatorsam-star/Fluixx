@@ -250,6 +250,28 @@ export default function ChatScreen() {
     finally { setSending(false); }
   }
 
+  function purgeLegacyHistory() {
+    if (!id || !e2eeActive) return;
+    Alert.alert(
+      "Delete old unencrypted history?",
+      "This permanently deletes legacy plaintext messages and unshared chat attachments for BOTH participants. Both people must have enabled E2EE. Files still used by posts or Stories are preserved.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Delete old history", style: "destructive", onPress: () => {
+          setSending(true);
+          void supabase.functions.invoke("e2ee-purge-legacy", { body: { conversation_id: id } })
+            .then(({ data, error }) => {
+              if (error || !data?.deleted) throw error ?? new Error(data?.error ?? "Legacy history cleanup failed.");
+              Alert.alert("Legacy history deleted", `${data.messages_deleted} old messages deleted. ${data.attachments_removed} unshared attachments removed. ${data.shared_attachments_preserved} attachments still used elsewhere were preserved.`);
+              return load();
+            })
+            .catch(error => Alert.alert("Cleanup incomplete", error instanceof Error ? error.message : "Please retry or contact FLUIXX support."))
+            .finally(() => setSending(false));
+        }},
+      ],
+    );
+  }
+
   async function verifyPeer() {
     if (!peerRelayId) return;
     try {
@@ -270,7 +292,8 @@ export default function ChatScreen() {
       }} />
       <View style={[s.securityNotice, e2eeActive && { backgroundColor: "#123526", borderColor: "#277A50" }]}>
         <Text style={s.securityTitle}>{e2eeActive ? "🔒 End-to-end encrypted text chat" : isE2EEConfigured ? "🔒 E2EE setup incomplete — sending is blocked" : "🔒 Transport encryption only — not end-to-end encrypted"}</Text>
-        <Text style={s.securityCopy}>{e2eeActive ? "Text is encrypted on this device and decrypted on the recipient's device. The relay cannot read it. Verify the contact's safety number. Attachments remain disabled in this mode." : isE2EEConfigured ? "FLUIXX will not fall back to plaintext. Check the Relay configuration and device build." : "Chat text and attachments are not yet protected by device-to-device encryption. Do not send passwords, financial details, or highly sensitive information here."}</Text>
+        <Text style={s.securityCopy}>{e2eeActive ? "Text and attachments are encrypted on this device and decrypted on the recipient's device. The Relay cannot read them. Verify the contact's safety number." : isE2EEConfigured ? "FLUIXX will not fall back to plaintext. Check the Relay configuration and device build." : "Chat text and attachments are not yet protected by device-to-device encryption. Do not send passwords, financial details, or highly sensitive information here."}</Text>
+        {e2eeActive && <Pressable onPress={purgeLegacyHistory} disabled={sending}><Text style={s.purgeLink}>Delete old unencrypted history</Text></Pressable>}
       </View>
       {loading ? <ActivityIndicator color="#A78BFA" style={{ flex: 1 }} /> : (
         <FlatList style={s.list} contentContainerStyle={s.messages} data={messages} keyExtractor={item => item.id}
