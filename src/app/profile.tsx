@@ -114,7 +114,7 @@ export default function ProfileScreen() {
       <Text style={s.title}>{hasProfile ? "Edit your profile" : "Finish your profile"}</Text>
       <Text style={s.email}>{email}</Text>
       <Pressable style={s.creatorButton} onPress={() => router.push("/creator")}><Text style={s.creatorButtonText}>Open Creator Studio ↗</Text></Pressable>
-      <Pressable style={s.notificationButton} onPress={() => void enableNotifications()}><Text style={s.notificationText}>Enable push notifications</Text></Pressable>
+      <View style={s.actionRow}><Pressable style={s.notificationButton} onPress={() => router.push("/notifications")}><Text style={s.notificationText}>View notifications</Text></Pressable><Pressable style={s.notificationButton} onPress={() => void enableNotifications()}><Text style={s.notificationText}>Enable push</Text></Pressable></View>
       <View style={s.stats}><Pressable style={s.stat} onPress={() => router.push("/connections?type=followers")}><Text style={s.statNumber}>{followCounts.followers}</Text><Text style={s.statLabel}>Followers</Text></Pressable><Pressable style={s.stat} onPress={() => router.push("/connections?type=following")}><Text style={s.statNumber}>{followCounts.following}</Text><Text style={s.statLabel}>Following</Text></Pressable></View>
       <TextInput value={username} onChangeText={setUsername} placeholder="Username (3–20 characters)" placeholderTextColor="#778098" autoCapitalize="none" style={s.input} maxLength={20} />
       <TextInput value={displayName} onChangeText={setDisplayName} placeholder="Display name" placeholderTextColor="#778098" style={s.input} maxLength={40} />
@@ -150,7 +150,8 @@ const s=StyleSheet.create({
   stats:{flexDirection:"row",gap:36,marginBottom:18},
   creatorButton:{backgroundColor:"#211A42",borderWidth:1,borderColor:"#5944A8",borderRadius:12,paddingVertical:11,paddingHorizontal:18,marginBottom:16},
   creatorButtonText:{color:"#D6CCFF",fontSize:12,fontWeight:"800"},
-  notificationButton:{backgroundColor:"#111827",borderWidth:1,borderColor:"#303A50",borderRadius:12,paddingVertical:10,paddingHorizontal:18,marginBottom:15},
+  actionRow:{flexDirection:"row",gap:8,marginBottom:15},
+  notificationButton:{backgroundColor:"#111827",borderWidth:1,borderColor:"#303A50",borderRadius:12,paddingVertical:10,paddingHorizontal:14},
   notificationText:{color:"#D1D5DB",fontSize:11,fontWeight:"700"},
   stat:{alignItems:"center"},
   statNumber:{color:"#FFFFFF",fontSize:18,fontWeight:"900"},
