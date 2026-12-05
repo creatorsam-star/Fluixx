@@ -25,7 +25,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "FLUIXX needs photo access so you can choose media to share.",
+          "photosPermission": "FLUIXX needs photo and video access so you can choose media to share.",
           "cameraPermission": "FLUIXX uses the camera when you choose to take a photo.",
           "microphonePermission": false
         }
