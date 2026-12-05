@@ -31,19 +31,8 @@ Do not write custom cryptography or simply encrypt the body with a shared app ke
 
 ### 2. LiveKit — SERVER AND SECRETS CONFIGURED; RUNTIME NOT DEVICE-VERIFIED
 The user created a LiveKit Cloud project and reported adding `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` to Supabase Edge Function secrets. The `livekit-token` Edge Function is ACTIVE (version 4) with JWT verification enabled; Supabase documents that newly set secrets are available to functions immediately, so redeployment is not required just to load secrets. This confirms configuration work, not a successful media connection. The app still needs a two-device runtime check for camera/microphone publishing, push delivery, reconnection, call end/decline, and live host/viewer/speaker permissions. The API secret must remain in Supabase only.
-- `LIVEKIT_URL` — server WebSocket URL (for example, `wss://your-host.example`)
-- `LIVEKIT_API_KEY`
-- `LIVEKIT_API_SECRET`
+The API secret must remain in Supabase only. If credentials need rotation, replace the three secrets in Supabase Dashboard → Edge Functions → Secrets. Supabase makes updated secrets available to deployed functions immediately; no redeploy is needed solely for a secret change.
 
-Never put the API secret in the mobile app, source code, GitHub, or a chat message. If secrets ever need rotation, use the Supabase Dashboard or CLI:
-```sh
-supabase secrets set LIVEKIT_URL='wss://YOUR-LIVEKIT-HOST' LIVEKIT_API_KEY='YOUR-KEY' LIVEKIT_API_SECRET='YOUR-SECRET' --project-ref vgvgszpcptmfziwnmlye
-```
-Then redeploy the token function if needed:
-```sh
-supabase functions deploy livekit-token --project-ref vgvgszpcptmfziwnmlye
-```
-A LiveKit Cloud project or self-hosted LiveKit server is required. Self-hosting still needs a publicly reachable host, TLS, UDP/TCP networking and TURN for reliable mobile connectivity. No paid service/server has been provisioned by this repository work. After configuration, test caller/callee on two separate devices, incoming push while backgrounded, decline/end, reconnect and live host/viewer/speaker permissions.
 
 ### 3. Advanced 3D AR — NOT IMPLEMENTED
 The current lens screen is 2D overlays anchored to detected face bounds. It is not a 3D face-mesh lens engine. 3D mesh deformation, depth/occlusion, animated 3D assets, hand tracking, lens authoring/marketplace and GPU tuning remain future work. Do not represent the existing 2D overlays as Snapchat-grade AR. A real 3D implementation requires a compatible maintained native AR/face-mesh SDK, device support review, licensing review and physical-device profiling; no safe zero-cost drop-in implementation has been verified.
