@@ -1,0 +1,78 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Content-Type": "application/json",
+};
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return new Response(JSON.stringify({ error: "Method not allowed" }), { status: 405, headers: cors });
+
+  const authHeader = req.headers.get("Authorization") ?? "";
+  const jwt = authHeader.replace(/^Bearer\s+/i, "");
+  if (!jwt) return new Response(JSON.stringify({ error: "Authentication required" }), { status: 401, headers: cors });
+
+  const url = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !anonKey || !serviceKey) return new Response(JSON.stringify({ error: "Server configuration incomplete" }), { status: 500, headers: cors });
+
+  const authClient = createClient(url, anonKey, { global: { headers: { Authorization: `Bearer ${jwt}` } }, auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: userData, error: authError } = await authClient.auth.getUser(jwt);
+  if (authError || !userData.user) return new Response(JSON.stringify({ error: "Invalid session" }), { status: 401, headers: cors });
+
+  const body = await req.json().catch(() => ({}));
+  const messageId = typeof body.message_id === "string" ? body.message_id : "";
+  if (!messageId) return new Response(JSON.stringify({ error: "message_id is required" }), { status: 400, headers: cors });
+
+  const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: message, error: messageError } = await admin.from("messages")
+    .select("id,conversation_id,sender_id,message_type")
+    .eq("id", messageId).maybeSingle();
+  if (messageError || !message || message.sender_id !== userData.user.id) {
+    return new Response(JSON.stringify({ error: "Message not found or not owned by caller" }), { status: 403, headers: cors });
+  }
+
+  const { data: memberships, error: membersError } = await admin.from("conversation_members")
+    .select("user_id").eq("conversation_id", message.conversation_id);
+  if (membersError || !(memberships ?? []).some((m) => m.user_id === userData.user.id)) {
+    return new Response(JSON.stringify({ error: "Conversation access denied" }), { status: 403, headers: cors });
+  }
+
+  const recipientIds = (memberships ?? []).map((m) => m.user_id).filter((id) => id !== userData.user.id);
+  if (!recipientIds.length) return new Response(JSON.stringify({ sent: 0 }), { headers: cors });
+
+  const { data: tokens, error: tokenError } = await admin.from("device_push_tokens")
+    .select("id,expo_push_token,user_id").in("user_id", recipientIds).eq("enabled", true);
+  if (tokenError) return new Response(JSON.stringify({ error: "Could not load recipients" }), { status: 500, headers: cors });
+
+  const valid = (tokens ?? []).filter((t) => typeof t.expo_push_token === "string" && t.expo_push_token.startsWith("ExponentPushToken["));
+  if (!valid.length) return new Response(JSON.stringify({ sent: 0, reason: "No registered recipient devices" }), { headers: cors });
+
+  const payloads = valid.map((t) => ({
+    to: t.expo_push_token,
+    sound: "default",
+    title: "New FLUIXX message",
+    body: message.message_type === "text" ? "You received a message." : "You received an attachment.",
+    data: { conversation_id: message.conversation_id, message_id: message.id },
+    priority: "high",
+    channelId: "default",
+  }));
+
+  const results = [];
+  for (let i = 0; i < payloads.length; i += 100) {
+    const response = await fetch("https://exp.host/--/api/v2/push/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payloads.slice(i, i + 100)),
+    });
+    if (!response.ok) {
+      return new Response(JSON.stringify({ error: "Expo push service rejected delivery", status: response.status }), { status: 502, headers: cors });
+    }
+    results.push(await response.json());
+  }
+  return new Response(JSON.stringify({ sent: valid.length, results }), { headers: cors });
+});
