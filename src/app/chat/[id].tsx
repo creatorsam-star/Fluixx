@@ -25,9 +25,23 @@ export default function ChatScreen() {
 
   useEffect(() => {
     void load();
-    const timer = setInterval(() => { void load(); }, 5000);
-    return () => clearInterval(timer);
-  }, [load]);
+    if (!id) return;
+    const channel = supabase
+      .channel(`chat:${id}`)
+      .on("postgres_changes", {
+        event: "INSERT",
+        schema: "public",
+        table: "messages",
+        filter: `conversation_id=eq.${id}`,
+      }, () => { void load(); })
+      .subscribe();
+    // Keep a slow refresh as a recovery path for dropped WebSocket connections.
+    const timer = setInterval(() => { void load(); }, 30000);
+    return () => {
+      clearInterval(timer);
+      void supabase.removeChannel(channel);
+    };
+  }, [id, load]);
 
   async function send() {
     if (!id || !draft.trim() || sending) return;
@@ -50,10 +64,9 @@ export default function ChatScreen() {
           contentContainerStyle={s.messages}
           data={messages}
           keyExtractor={item => item.id}
-          onContentSizeChange={() => undefined}
           renderItem={({ item }) => {
             const mine = item.sender_id === myId;
-            return <View style={[s.bubble, mine ? s.mine : s.theirs]}><Text style={s.body}>{item.body}</Text><Text style={s.time}>{new Date(item.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</Text></View>;
+            return <View style={[s.bubble, mine ? s.mine : s.theirs]}><Text style={s.body}>{item.body ?? (item.message_type === "voice" ? "Voice message" : "Attachment")}</Text><Text style={s.time}>{new Date(item.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</Text></View>;
           }}
           ListEmptyComponent={<Text style={s.empty}>Say hello. Messages are visible only to conversation members.</Text>}
         />
