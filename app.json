@@ -38,7 +38,8 @@
           "enableBackgroundPlayback": false
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      "@dahab-tech/react-native-media-editor"
     ],
     "experiments": {
       "typedRoutes": true
