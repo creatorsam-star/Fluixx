@@ -5,6 +5,7 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioPlayer, useAudioRecorder, useAudioRecorderState } from "expo-audio";
 import { deleteTextMessage, editTextMessage, listMessages, sendMediaMessage, sendTextMessage, type ChatMessage } from "../../lib/messaging";
+import { confirmE2EESafetyNumber, deleteE2EEText, editE2EEText, getE2EEPeerRelayId, getE2EESafetyNumber, isE2EEConfigured, listE2EEMessages, sendE2EEText, startE2EE, stopE2EEListener } from "../../lib/e2ee";
 import { supabase } from "../../lib/supabase";
 
 function ChatVideo({ url }: { url: string }) {
@@ -22,6 +23,10 @@ export default function ChatScreen() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [e2eeActive, setE2eeActive] = useState(false);
+  const [myRelayId, setMyRelayId] = useState("");
+  const [peerRelayId, setPeerRelayId] = useState("");
+  const relayIdRef = useRef("");
   const [myId, setMyId] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -32,12 +37,33 @@ export default function ChatScreen() {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recorderState = useAudioRecorderState(recorder);
 
+  const e2eeListener = useCallback((conversationId: string) => {
+    if (conversationId !== id || !relayIdRef.current) return;
+    void listE2EEMessages(conversationId, relayIdRef.current).then(setMessages).catch(() => undefined);
+  }, [id, e2eeListener]);
+
   const load = useCallback(async () => {
     if (!id) return;
     try {
-      const [{ data: { user } }, rows] = await Promise.all([supabase.auth.getUser(), listMessages(id)]);
-      setMyId(user?.id ?? "");
-      setMessages(rows);
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError || !user) throw userError ?? new Error("Sign in to open this chat.");
+      setMyId(user.id);
+      if (isE2EEConfigured) {
+        const { client, relayUserId } = await startE2EE(e2eeListener);
+        relayIdRef.current = relayUserId;
+        setMyRelayId(relayUserId);
+        setE2eeActive(true);
+        const { data: members, error: memberError } = await supabase.from("conversation_members").select("user_id").eq("conversation_id", id);
+        if (memberError) throw memberError;
+        const peer = (members ?? []).find(row => row.user_id !== user.id);
+        if (!peer) throw new Error("A direct-message recipient was not found.");
+        const peerId = await getE2EEPeerRelayId(peer.user_id);
+        setPeerRelayId(peerId);
+        setMessages(await listE2EEMessages(id, relayUserId));
+      } else {
+        const rows = await listMessages(id);
+        setMessages(rows);
+      }
     } catch (error) {
       Alert.alert("Chat unavailable", error instanceof Error ? error.message : "Please try again.");
     } finally { setLoading(false); }
@@ -61,11 +87,12 @@ export default function ChatScreen() {
     return () => {
       clearInterval(timer);
       if (typingTimer.current) clearTimeout(typingTimer.current);
+      stopE2EEListener(e2eeListener);
       void channel.send({ type: "broadcast", event: "typing", payload: { user_id: myId, typing: false } });
       channelRef.current = null;
       void supabase.removeChannel(channel);
     };
-  }, [id, load, myId]);
+  }, [id, load, myId, e2eeListener]);
 
   function updateDraft(value: string) {
     setDraft(value);
@@ -101,7 +128,11 @@ export default function ChatScreen() {
     if (!id || !draft.trim() || sending) return;
     setSending(true);
     try {
-      if (editingId) { await editTextMessage(editingId, draft); setEditingId(null); }
+      if (isE2EEConfigured) {
+        if (!e2eeActive || !peerRelayId) throw new Error("End-to-end encryption is not ready for this conversation. No plaintext fallback is allowed.");
+        if (editingId) { await editE2EEText(id, peerRelayId, editingId, draft); setEditingId(null); }
+        else await sendE2EEText(id, peerRelayId, draft);
+      } else if (editingId) { await editTextMessage(editingId, draft); setEditingId(null); }
       else await sendTextMessage(id, draft);
       setDraft(""); await load();
     } catch (error) { Alert.alert(editingId ? "Message not updated" : "Message not sent", error instanceof Error ? error.message : "Please try again."); }
@@ -109,7 +140,7 @@ export default function ChatScreen() {
   }
 
   function beginEdit(item: ChatMessage) {
-    if (item.sender_id !== myId || item.message_type !== "text" || !item.body || item.deleted_at) return;
+    if (item.sender_id !== (e2eeActive ? myRelayId : myId) || item.message_type !== "text" || !item.body || item.deleted_at) return;
     if (Date.now() - new Date(item.created_at).getTime() > 15 * 60 * 1000) {
       Alert.alert("Edit window closed", "Text messages can only be edited for 15 minutes after sending."); return;
     }
@@ -117,11 +148,14 @@ export default function ChatScreen() {
   }
 
   function confirmDelete(item: ChatMessage) {
-    if (item.sender_id !== myId || item.message_type !== "text" || item.deleted_at) return;
+    if (item.sender_id !== (e2eeActive ? myRelayId : myId) || item.message_type !== "text" || item.deleted_at) return;
     Alert.alert("Delete message?", "This removes the message text for everyone in this conversation.", [
       { text: "Cancel", style: "cancel" },
       { text: "Delete", style: "destructive", onPress: () => {
-        void deleteTextMessage(item.id).then(load).catch(error => Alert.alert("Could not delete", error instanceof Error ? error.message : "Please try again."));
+        const deletion = e2eeActive && peerRelayId
+          ? deleteE2EEText(id!, peerRelayId, item.id)
+          : deleteTextMessage(item.id);
+        void deletion.then(load).catch(error => Alert.alert("Could not delete", error instanceof Error ? error.message : "Please try again."));
       }},
     ]);
   }
@@ -137,6 +171,7 @@ export default function ChatScreen() {
   }
 
   async function chooseAttachment() {
+    if (isE2EEConfigured) { Alert.alert("Encrypted attachments", "Attachments are disabled in E2EE chats until encrypted file transfer is fully integrated."); return; }
     if (!id || sending) return;
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images", "videos"], quality: 0.85, videoMaxDuration: 60 });
     if (result.canceled || !result.assets?.[0]) return;
@@ -164,6 +199,7 @@ export default function ChatScreen() {
   }
 
   async function sendVoice() {
+    if (isE2EEConfigured) { Alert.alert("Encrypted voice messages", "Voice attachments are disabled until encrypted file transfer is fully integrated."); return; }
     if (!id || !pendingVoice || sending) return;
     setSending(true);
     try { await sendMediaMessage(id, pendingVoice, "audio/mp4", "voice"); setPendingVoice(null); await load(); }
@@ -171,20 +207,33 @@ export default function ChatScreen() {
     finally { setSending(false); }
   }
 
+  async function verifyPeer() {
+    if (!peerRelayId) return;
+    try {
+      const safety = await getE2EESafetyNumber(peerRelayId);
+      Alert.alert("Verify this contact", "Compare this 60-digit safety number with the other person through a separate trusted channel. Only confirm if every digit matches.\n\n" + safety.numeric, [
+        { text: "Not yet", style: "cancel" },
+        { text: "I compared and it matches", onPress: () => {
+          void confirmE2EESafetyNumber(safety.confirmation).then(() => Alert.alert("Identity verified", "This contact's current encryption identity is now marked verified on this device.")).catch(error => Alert.alert("Verification failed", error instanceof Error ? error.message : "Please try again."));
+        }},
+      ]);
+    } catch (error) { Alert.alert("Could not verify", error instanceof Error ? error.message : "Please try again."); }
+  }
+
   return (
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={90}>
       <Stack.Screen options={{ title: "FLUIXX Chat", headerStyle: { backgroundColor: "#080B14" }, headerTintColor: "#fff",
-        headerRight: () => <View style={{flexDirection:"row",gap:14}}><Pressable onPress={()=>void startCall("audio")}><Text style={{color:"#C4B5FD",fontWeight:"800"}}>☎</Text></Pressable><Pressable onPress={()=>void startCall("video")}><Text style={{color:"#C4B5FD",fontWeight:"800"}}>▣</Text></Pressable></View>
+        headerRight: () => <View style={{flexDirection:"row",gap:14}}>{e2eeActive && <Pressable onPress={()=>void verifyPeer()}><Text style={{color:"#86EFAC",fontWeight:"800"}}>Verify</Text></Pressable>}<Pressable onPress={()=>void startCall("audio")}><Text style={{color:"#C4B5FD",fontWeight:"800"}}>☎</Text></Pressable><Pressable onPress={()=>void startCall("video")}><Text style={{color:"#C4B5FD",fontWeight:"800"}}>▣</Text></Pressable></View>
       }} />
-      <View style={s.securityNotice}>
-        <Text style={s.securityTitle}>🔒 Transport encryption only — not end-to-end encrypted</Text>
-        <Text style={s.securityCopy}>Chat text and attachments are not yet protected by device-to-device encryption. Do not send passwords, financial details, or highly sensitive information here.</Text>
+      <View style={[s.securityNotice, e2eeActive && { backgroundColor: "#123526", borderColor: "#277A50" }]}>
+        <Text style={s.securityTitle}>{e2eeActive ? "🔒 End-to-end encrypted text chat" : isE2EEConfigured ? "🔒 E2EE setup incomplete — sending is blocked" : "🔒 Transport encryption only — not end-to-end encrypted"}</Text>
+        <Text style={s.securityCopy}>{e2eeActive ? "Text is encrypted on this device and decrypted on the recipient's device. The relay cannot read it. Verify the contact's safety number. Attachments remain disabled in this mode." : isE2EEConfigured ? "FLUIXX will not fall back to plaintext. Check the Relay configuration and device build." : "Chat text and attachments are not yet protected by device-to-device encryption. Do not send passwords, financial details, or highly sensitive information here."}</Text>
       </View>
       {loading ? <ActivityIndicator color="#A78BFA" style={{ flex: 1 }} /> : (
         <FlatList style={s.list} contentContainerStyle={s.messages} data={messages} keyExtractor={item => item.id}
           ListHeaderComponent={typingUser ? <Text style={s.typing}>Someone is typing…</Text> : null}
           renderItem={({ item }) => {
-            const mine = item.sender_id === myId;
+            const mine = item.sender_id === (e2eeActive ? myRelayId : myId);
             return <Pressable onLongPress={() => showMessageActions(item)} delayLongPress={450} style={[s.bubble, mine ? s.mine : s.theirs]}>
               {item.deleted_at ? <Text style={s.deleted}>Message deleted</Text>
                 : item.message_type === "text" ? <Text style={s.body}>{item.body}</Text>
@@ -201,9 +250,9 @@ export default function ChatScreen() {
       {pendingVoice && <View style={s.pending}><Text style={s.pendingText}>Voice note ready to send</Text><Pressable onPress={()=>setPendingVoice(null)}><Text style={s.cancel}>Discard</Text></Pressable><Pressable disabled={sending} onPress={()=>void sendVoice()}><Text style={s.sendText}>Send voice</Text></Pressable></View>}
       {editingId && <View style={s.editingBar}><Text style={s.editingLabel}>Editing message</Text><Pressable onPress={() => { setEditingId(null); setDraft(""); }}><Text style={s.cancel}>Cancel</Text></Pressable></View>}
       <View style={s.composer}>
-        {!editingId && <Pressable style={s.attach} onPress={()=>void chooseAttachment()} disabled={sending}><Text style={s.attachText}>＋</Text></Pressable>}
+        {!editingId && !isE2EEConfigured && <Pressable style={s.attach} onPress={()=>void chooseAttachment()} disabled={sending}><Text style={s.attachText}>＋</Text></Pressable>}
         <TextInput value={draft} onChangeText={updateDraft} placeholder="Write a message..." placeholderTextColor="#778198" multiline maxLength={5000} style={s.input} />
-        {!editingId && (recorderState.isRecording
+        {!editingId && !isE2EEConfigured && (recorderState.isRecording
           ? <Pressable style={s.recording} onPress={()=>void stopVoice()}><Text style={s.sendText}>Stop</Text></Pressable>
           : <Pressable style={s.mic} onPress={()=>void startVoice()} disabled={sending || Boolean(pendingVoice)}><Text style={s.sendText}>🎙</Text></Pressable>)}
         <Pressable onPress={() => void send()} disabled={!draft.trim() || sending} style={[s.send, (!draft.trim() || sending) && s.disabled]}><Text style={s.sendText}>{sending ? "..." : editingId ? "Save" : "Send"}</Text></Pressable>
