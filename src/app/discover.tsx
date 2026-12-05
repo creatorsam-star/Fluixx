@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { searchProfiles, followUser, getMyFollowStatus, type ProfileSearchResult } from "../lib/social";
+import { searchProfiles, followUser, blockUser, getMyFollowStatus, type ProfileSearchResult } from "../lib/social";
 import { supabase } from "../lib/supabase";
 
 type Result = ProfileSearchResult & { followStatus: "none" | "pending" | "accepted" };
@@ -25,6 +25,16 @@ export default function DiscoverScreen() {
     } catch (error) {
       Alert.alert("Search failed", error instanceof Error ? error.message : "Please try again.");
     } finally { setBusy(false); }
+  }
+
+  async function block(profile: Result) {
+    Alert.alert("Block account?", `You will no longer follow or receive follow requests from @${profile.username}.`, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Block", style: "destructive", onPress: async () => {
+        try { await blockUser(profile.id); setResults(old => old.filter(row => row.id !== profile.id)); }
+        catch (error) { Alert.alert("Could not block account", error instanceof Error ? error.message : "Please try again."); }
+      } },
+    ]);
   }
 
   async function follow(profile: Result) {
@@ -53,9 +63,7 @@ export default function DiscoverScreen() {
             <Text style={s.username}>@{profile.username}{profile.is_private ? " · Private" : ""}</Text>
             {!!profile.bio && <Text style={s.bio} numberOfLines={2}>{profile.bio}</Text>}
           </View>
-          <Pressable disabled={profile.followStatus !== "none"} style={[s.followButton, profile.followStatus !== "none" && s.followDisabled]} onPress={() => void follow(profile)}>
-            <Text style={s.followText}>{profile.followStatus === "accepted" ? "Following" : profile.followStatus === "pending" ? "Requested" : "Follow"}</Text>
-          </Pressable>
+          <View style={s.actions}><Pressable disabled={profile.followStatus !== "none"} style={[s.followButton, profile.followStatus !== "none" && s.followDisabled]} onPress={() => void follow(profile)}><Text style={s.followText}>{profile.followStatus === "accepted" ? "Following" : profile.followStatus === "pending" ? "Requested" : "Follow"}</Text></Pressable><Pressable style={s.blockButton} onPress={() => block(profile)}><Text style={s.blockText}>Block</Text></Pressable></View>
         </View>
       ))}
       {!busy && results.length === 0 && <View style={s.empty}><Text style={s.emptyTitle}>Search FLUIXX</Text><Text style={s.copy}>Enter a username to find accounts.</Text></View>}
@@ -83,6 +91,9 @@ const s = StyleSheet.create({
   followButton:{backgroundColor:"#6D4AFF",paddingVertical:9,paddingHorizontal:12,borderRadius:10},
   followDisabled:{backgroundColor:"#303A50"},
   followText:{color:"white",fontWeight:"800",fontSize:10},
+  actions:{gap:6},
+  blockButton:{paddingVertical:6,alignItems:"center"},
+  blockText:{color:"#FCA5A5",fontSize:9,fontWeight:"700"},
   empty:{alignItems:"center",padding:28,marginTop:18,backgroundColor:"#111827",borderRadius:16},
   emptyTitle:{color:"white",fontSize:16,fontWeight:"800"},
   note:{color:"#69748D",fontSize:10,lineHeight:16,marginTop:22,textAlign:"center"}
