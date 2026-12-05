@@ -4,6 +4,8 @@ import { StatusBar } from "expo-status-bar";
 import { Text } from "react-native";
 import * as Notifications from "expo-notifications";
 import { registerGlobals } from "@livekit/react-native";
+import { supabase } from "../lib/supabase";
+import { stopE2EE } from "../lib/e2ee";
 
 registerGlobals();
 
@@ -14,6 +16,15 @@ Notifications.setNotificationHandler({
 });
 
 const icons: Record<string, string> = { index: "⌂", discover: "⌕", create: "＋", inbox: "▤", profile: "◉" };
+
+function useE2EESessionLifecycle() {
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(event => {
+      if (event === "SIGNED_OUT") void stopE2EE();
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+}
 
 function useNotificationRouting() {
   useEffect(() => {
@@ -30,6 +41,7 @@ function useNotificationRouting() {
 
 export default function RootLayout() {
   useNotificationRouting();
+  useE2EESessionLifecycle();
   return (
     <>
       <StatusBar style="light" />
