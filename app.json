@@ -67,7 +67,7 @@
         {
           "enableEntitlements": false,
           "forceCxx20": true,
-          "enableOpenCLAndHexagon": false,
+          "enableOpenCLAndHexagon": false
         }
       ],
       [
