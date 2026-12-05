@@ -121,7 +121,21 @@ export default function CreateScreen() {
   }
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content}>
+    <>
+      <Modal visible={Boolean(editingVideo)} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setEditingVideo(null)}>
+        <View style={s.editorScreen}>
+          {editingVideo && <VideoEditor
+            source={editingVideo.uri}
+            locale="en"
+            theme={{ colors: { accent: "#8B5CF6", background: "#080B14" } }}
+            onCancel={() => setEditingVideo(null)}
+            onExport={(result) => void exportEditedVideo(result)}
+            onError={(error) => Alert.alert("Editor error", error.message || "The video could not be edited.")}
+          />}
+          {busy && <View style={s.editorBusy}><ActivityIndicator color="#C4B5FD" /><Text style={s.copy}>Saving edited video…</Text></View>}
+        </View>
+      </Modal>
+      <ScrollView style={s.screen} contentContainerStyle={s.content}>
       <Text style={s.title}>Create</Text>
       <Text style={s.copy}>{remixOf ? "Create a response using your own media. The original creator will be credited." : "Choose a photo or video to save in your private FLUIXX media library."}</Text>
       <TextInput value={caption} onChangeText={setCaption} placeholder="Write a caption (optional)" placeholderTextColor="#778098" style={s.input} maxLength={500} multiline />
@@ -168,11 +182,13 @@ export default function CreateScreen() {
         ))
       }
       <Text style={s.footer}>This is private storage, not yet a public post or Story. Public sharing will be added after feed visibility and moderation controls are ready.</Text>
-    </ScrollView>
+      </ScrollView>
+    </>
   );
 }
 
-const s = StyleSheet.create({\n  editorScreen:{flex:1,backgroundColor:"#080B14"},editorBusy:{position:"absolute",left:0,right:0,bottom:30,alignItems:"center",gap:8,backgroundColor:"#111827",padding:14},
+const s = StyleSheet.create({
+  editorScreen:{flex:1,backgroundColor:"#080B14"},editorBusy:{position:"absolute",left:0,right:0,bottom:30,alignItems:"center",gap:8,backgroundColor:"#111827",padding:14},
   screen: { flex: 1, backgroundColor: "#080B14" },
   content: { padding: 22, paddingTop: 34, paddingBottom: 40 },
   title: { color: "white", fontSize: 28, fontWeight: "900" },
