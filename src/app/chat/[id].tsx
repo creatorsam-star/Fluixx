@@ -45,14 +45,12 @@ export default function ChatScreen() {
   useEffect(() => {
     void load();
     if (!id) return;
-    const channel = supabase.channel(`chat:${id}`, { config: { broadcast: { self: false } } })
+    const channel = supabase.channel(`chat:${id}`, { config: { private: true, broadcast: { self: false } } })
       .on("postgres_changes", {
         event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${id}`,
       }, () => { void load(); })
       .on("broadcast", { event: "typing" }, ({ payload }) => {
-        if (myId && payload?.user_id && payload.user_id !== myId) {
-          setTypingUser(Boolean(payload.typing));
-        }
+        setTypingUser(Boolean(payload?.typing));
       }).subscribe();
     channelRef.current = channel;
     const timer = setInterval(() => { void load(); }, 30000);
