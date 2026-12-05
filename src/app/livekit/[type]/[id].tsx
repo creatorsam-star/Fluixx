@@ -14,7 +14,8 @@ function RoomControls({ room, canPublish, videoEnabled, resourceType, resourceId
     try {
       await room.disconnect();
       if (resourceType === "call") await supabase.from("call_sessions").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",resourceId).in("status",["ringing","accepted"]);
-      else await supabase.from("live_rooms").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",resourceId).eq("status","live");
+      else if (canPublish) await supabase.from("live_rooms").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",resourceId).eq("status","live");
+      else await supabase.from("live_room_members").update({left_at:new Date().toISOString()}).eq("room_id",resourceId);
     } finally { router.back(); }
   }
   async function toggleMic() {
