@@ -202,13 +202,19 @@ export async function startE2EE(onConversationChanged: (conversationId: string) 
       client.startRelaySubscription();
       unbindRelayLifecycle = bindSignalProtocolRelayLifecycle(client, AppState);
       return client;
-    })().catch(error => {
+    })().catch(async error => {
       clientPromise = null;
+      if (currentProtocolStore) {
+        await currentProtocolStore.close().catch(() => undefined);
+        currentProtocolStore = null;
+      }
       throw error;
     });
   }
   const client = await clientPromise;
-  const db = await openEncryptedHistory();
+  let db: SQLite.SQLiteDatabase;
+  try { db = await openEncryptedHistory(); }
+  catch (error) { await stopE2EE(); throw error; }
   const { data: existing, error: lookupError } = await supabase
     .from("e2ee_accounts").select("relay_user_id").eq("user_id", user.id).maybeSingle();
   if (lookupError) throw lookupError;
@@ -327,7 +333,7 @@ export async function sendE2EEAttachment(
     attachment: { policy: { maxPlaintextSizeBytes: 25 * 1024 * 1024, allowedContentTypes: [mimeType] } },
   });
   const timestamp = Date.now();
-  let result;
+  let result: Awaited<ReturnType<DefaultSignalProtocolClient["send"]>>;
   try {
     result = await client.send(peerRelayUserId, JSON.stringify({
       version: 1, kind: "attachment", conversationId, mediaType, pointer,
