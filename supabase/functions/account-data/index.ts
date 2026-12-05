@@ -4,6 +4,20 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
 
+// Fetch every page instead of silently stopping at the project's REST row limit.
+async function fetchAllRows(query: any) {
+  const rows: any[] = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await query.range(offset, offset + pageSize - 1);
+    if (error) return { data: null, error };
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return { data: rows, error: null };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const authorization = req.headers.get("Authorization") ?? "";
@@ -27,25 +41,25 @@ Deno.serve(async (req: Request) => {
     const { data: profile, error: profileError } = await admin.from("profiles").select("*").eq("id", user.id).maybeSingle();
     if (profileError) return json({ error: "Could not export profile data." }, 500);
     const [media, posts, stories, follows, blocks, likes, comments, reports, memberships, notifications, creator, push] = await Promise.all([
-      admin.from("user_media").select("*").eq("user_id", user.id),
-      admin.from("posts").select("*").eq("author_id", user.id),
-      admin.from("stories").select("*").eq("author_id", user.id),
-      admin.from("user_follows").select("*").or(`follower_id.eq.${user.id},following_id.eq.${user.id}`),
-      admin.from("user_blocks").select("*").or(`blocker_id.eq.${user.id},blocked_id.eq.${user.id}`),
-      admin.from("post_likes").select("*").eq("user_id", user.id),
-      admin.from("post_comments").select("*").eq("author_id", user.id),
-      admin.from("user_reports").select("id,reporter_id,reported_user_id,reason,details,status,created_at").eq("reporter_id", user.id),
-      admin.from("conversation_members").select("conversation_id,joined_at,last_read_at").eq("user_id", user.id),
-      admin.from("notifications").select("*").eq("recipient_id", user.id),
+      fetchAllRows(admin.from("user_media").select("*").eq("user_id", user.id).order("created_at", { ascending: true })),
+      fetchAllRows(admin.from("posts").select("*").eq("author_id", user.id).order("created_at", { ascending: true })),
+      fetchAllRows(admin.from("stories").select("*").eq("author_id", user.id).order("created_at", { ascending: true })),
+      fetchAllRows(admin.from("user_follows").select("*").or("follower_id.eq." + user.id + ",following_id.eq." + user.id).order("created_at", { ascending: true })),
+      fetchAllRows(admin.from("user_blocks").select("*").or("blocker_id.eq." + user.id + ",blocked_id.eq." + user.id).order("created_at", { ascending: true })),
+      fetchAllRows(admin.from("post_likes").select("*").eq("user_id", user.id).order("created_at", { ascending: true })),
+      fetchAllRows(admin.from("post_comments").select("*").eq("author_id", user.id).order("created_at", { ascending: true })),
+      fetchAllRows(admin.from("user_reports").select("id,reporter_id,reported_user_id,reason,details,status,created_at").eq("reporter_id", user.id).order("created_at", { ascending: true })),
+      fetchAllRows(admin.from("conversation_members").select("conversation_id,joined_at,last_read_at").eq("user_id", user.id).order("joined_at", { ascending: true })),
+      fetchAllRows(admin.from("notifications").select("*").eq("recipient_id", user.id).order("created_at", { ascending: true })),
       admin.from("creator_settings").select("*").eq("user_id", user.id).maybeSingle(),
-      admin.from("device_push_tokens").select("platform,device_label,enabled,created_at").eq("user_id", user.id),
+      fetchAllRows(admin.from("device_push_tokens").select("platform,device_label,enabled,created_at").eq("user_id", user.id).order("created_at", { ascending: true })),
     ]);
     const results = [media,posts,stories,follows,blocks,likes,comments,reports,memberships,notifications,creator,push];
     if (results.some(r => r.error)) return json({ error: "Some account data could not be exported. Please retry or contact support." }, 500);
     const conversationIds = (memberships.data ?? []).map(row => row.conversation_id);
     const [conversations, messages] = conversationIds.length ? await Promise.all([
-      admin.from("conversations").select("*").in("id", conversationIds),
-      admin.from("messages").select("*").in("conversation_id", conversationIds).order("created_at", { ascending: true }),
+      fetchAllRows(admin.from("conversations").select("*").in("id", conversationIds).order("created_at", { ascending: true })),
+      fetchAllRows(admin.from("messages").select("*").in("conversation_id", conversationIds).order("created_at", { ascending: true }).order("id", { ascending: true })),
     ]) : [{ data: [], error: null }, { data: [], error: null }];
     if (conversations.error || messages.error) return json({ error: "Conversation data could not be exported. Please retry." }, 500);
     return json({
