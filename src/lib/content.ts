@@ -62,27 +62,28 @@ export async function publishStory(mediaPath: string, mediaType: "image" | "vide
   return data.id as string;
 }
 
-export async function loadFeed(limit = 30): Promise<FeedPost[]> {
+export async function loadFeed(limit = 30, mode: "for_you" | "following" = "for_you"): Promise<FeedPost[]> {
   const userId = await currentUserId();
-  const { data, error } = await supabase.from("posts")
+  const { data: follows, error: followsError } = await supabase.from("user_follows")
+    .select("following_id").eq("follower_id", userId).eq("status", "accepted").limit(1000);
+  if (followsError) throw followsError;
+  const followedAuthors = new Set((follows ?? []).map(row => row.following_id));
+  if (mode === "following" && followedAuthors.size === 0) return [];
+  let postsQuery = supabase.from("posts")
     .select("id, author_id, media_path, media_type, caption, visibility, created_at")
     .order("created_at", { ascending: false }).limit(Math.min(Math.max(limit, 1), 50));
+  if (mode === "following") postsQuery = postsQuery.in("author_id", [...followedAuthors]);
+  const { data, error } = await postsQuery;
   if (error) throw error;
   const rows = data ?? [];
-  // Lightweight on-device For You ranking using recent first-party interaction signals.
-  // The database RLS limits these signals to the signed-in viewer.
   const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-  const [signalsResult, followsResult] = await Promise.all([
-    supabase.from("feed_events").select("post_id,event_type,watch_ms,created_at").eq("user_id", userId).gte("created_at", since).order("created_at", { ascending: false }).limit(1000),
-    supabase.from("user_follows").select("following_id").eq("follower_id", userId).eq("status", "accepted").limit(1000),
-  ]);
-  if (signalsResult.error) throw signalsResult.error;
-  if (followsResult.error) throw followsResult.error;
-  const signals = signalsResult.data ?? [];
-  const followedAuthors = new Set((followsResult.data ?? []).map(row => row.following_id));
-  const negativePosts = new Set(signals.filter(row => row.event_type === "not_interested").map(row => row.post_id));
+  const { data: signals, error: signalsError } = await supabase.from("feed_events")
+    .select("post_id,event_type,watch_ms,created_at").eq("user_id", userId)
+    .gte("created_at", since).order("created_at", { ascending: false }).limit(1000);
+  if (signalsError) throw signalsError;
+  const negativePosts = new Set((signals ?? []).filter(row => row.event_type === "not_interested").map(row => row.post_id));
   const authorAffinity = new Map<string, number>();
-  for (const signal of signals) {
+  for (const signal of signals ?? []) {
     const post = rows.find(row => row.id === signal.post_id);
     if (!post) continue;
     const weight = signal.event_type === "complete" ? 4 : signal.event_type === "like" ? 5 : signal.event_type === "share" ? 7 : signal.event_type === "comment" ? 6 : signal.event_type === "watch" ? Math.min(3, signal.watch_ms / 10000) : 0;
@@ -98,7 +99,6 @@ export async function loadFeed(limit = 30): Promise<FeedPost[]> {
     };
     return score(b) - score(a);
   });
-  // Record impressions asynchronously; a failed analytics write must not break the feed.
   if (rankedRows.length) {
     void supabase.from("feed_events").insert(rankedRows.map(row => ({ user_id: userId, post_id: row.id, event_type: "impression" }))).then(() => undefined);
   }
