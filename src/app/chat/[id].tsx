@@ -5,7 +5,7 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioPlayer, useAudioRecorder, useAudioRecorderState } from "expo-audio";
 import { deleteTextMessage, editTextMessage, listMessages, sendMediaMessage, sendTextMessage, type ChatMessage } from "../../lib/messaging";
-import { confirmE2EESafetyNumber, deleteE2EEText, editE2EEText, getE2EEPeerRelayId, getE2EESafetyNumber, isE2EEConfigured, listE2EEMessages, sendE2EEText, startE2EE, stopE2EEListener } from "../../lib/e2ee";
+import { confirmE2EESafetyNumber, deleteE2EEText, downloadE2EEAttachment, editE2EEText, getE2EEPeerRelayId, getE2EESafetyNumber, isE2EEConfigured, listE2EEMessages, sendE2EEAttachment, sendE2EEText, startE2EE, stopE2EEListener } from "../../lib/e2ee";
 import { supabase } from "../../lib/supabase";
 
 function ChatVideo({ url }: { url: string }) {
@@ -175,15 +175,21 @@ export default function ChatScreen() {
   }
 
   async function chooseAttachment() {
-    if (isE2EEConfigured) { Alert.alert("Encrypted attachments", "Attachments are disabled in E2EE chats until encrypted file transfer is fully integrated."); return; }
     if (!id || sending) return;
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images", "videos"], quality: 0.85, videoMaxDuration: 60 });
     if (result.canceled || !result.assets?.[0]) return;
     const asset = result.assets[0];
     const mime = asset.mimeType ?? (asset.type === "video" ? "video/mp4" : "image/jpeg");
     setSending(true);
-    try { await sendMediaMessage(id, asset.uri, mime, asset.type === "video" ? "video" : "image"); await load(); }
-    catch (error) { Alert.alert("Attachment not sent", error instanceof Error ? error.message : "Please try again."); }
+    try {
+      if (isE2EEConfigured) {
+        if (!e2eeActive || !peerRelayId) throw new Error("Encrypted messaging is not ready. No plaintext fallback is allowed.");
+        await sendE2EEAttachment(id, peerRelayId, asset.uri, mime, asset.type === "video" ? "video" : "image");
+      } else {
+        await sendMediaMessage(id, asset.uri, mime, asset.type === "video" ? "video" : "image");
+      }
+      await load();
+    } catch (error) { Alert.alert("Attachment not sent", error instanceof Error ? error.message : "Please try again."); }
     finally { setSending(false); }
   }
 
@@ -203,11 +209,26 @@ export default function ChatScreen() {
   }
 
   async function sendVoice() {
-    if (isE2EEConfigured) { Alert.alert("Encrypted voice messages", "Voice attachments are disabled until encrypted file transfer is fully integrated."); return; }
     if (!id || !pendingVoice || sending) return;
     setSending(true);
-    try { await sendMediaMessage(id, pendingVoice, "audio/mp4", "voice"); setPendingVoice(null); await load(); }
-    catch (error) { Alert.alert("Voice note not sent", error instanceof Error ? error.message : "Please try again."); }
+    try {
+      if (isE2EEConfigured) {
+        if (!e2eeActive || !peerRelayId) throw new Error("Encrypted messaging is not ready. No plaintext fallback is allowed.");
+        await sendE2EEAttachment(id, peerRelayId, pendingVoice, "audio/mp4", "voice");
+      } else {
+        await sendMediaMessage(id, pendingVoice, "audio/mp4", "voice");
+      }
+      setPendingVoice(null);
+      await load();
+    } catch (error) { Alert.alert("Voice note not sent", error instanceof Error ? error.message : "Please try again."); }
+    finally { setSending(false); }
+  }
+
+  async function downloadAttachment(item: ChatMessage) {
+    if (!e2eeActive || !id) return;
+    setSending(true);
+    try { await downloadE2EEAttachment(item.id, id); await load(); }
+    catch (error) { Alert.alert("Could not download encrypted attachment", error instanceof Error ? error.message : "Please try again."); }
     finally { setSending(false); }
   }
 
@@ -244,6 +265,7 @@ export default function ChatScreen() {
                 : item.message_type === "voice" && item.media_url ? <VoiceBubble url={item.media_url}/>
                 : item.message_type === "image" && item.media_url ? <Image source={{uri:item.media_url}} style={s.attachmentImage}/>
                 : item.message_type === "video" && item.media_url ? <ChatVideo url={item.media_url}/>
+                : ["image", "video", "voice"].includes(item.message_type) ? <Pressable onPress={() => void downloadAttachment(item)}><Text style={s.body}>{sending ? "Downloading…" : "↓ Download encrypted attachment"}</Text></Pressable>
                 : <Text style={s.body}>Attachment unavailable</Text>}
               <Text style={s.time}>{new Date(item.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}{item.edited_at ? " · Edited" : ""}{mine && item.readByRecipient ? " · Seen" : ""}</Text>
             </Pressable>;
@@ -254,9 +276,9 @@ export default function ChatScreen() {
       {pendingVoice && <View style={s.pending}><Text style={s.pendingText}>Voice note ready to send</Text><Pressable onPress={()=>setPendingVoice(null)}><Text style={s.cancel}>Discard</Text></Pressable><Pressable disabled={sending} onPress={()=>void sendVoice()}><Text style={s.sendText}>Send voice</Text></Pressable></View>}
       {editingId && <View style={s.editingBar}><Text style={s.editingLabel}>Editing message</Text><Pressable onPress={() => { setEditingId(null); setDraft(""); }}><Text style={s.cancel}>Cancel</Text></Pressable></View>}
       <View style={s.composer}>
-        {!editingId && !isE2EEConfigured && <Pressable style={s.attach} onPress={()=>void chooseAttachment()} disabled={sending}><Text style={s.attachText}>＋</Text></Pressable>}
+        {!editingId && <Pressable style={s.attach} onPress={()=>void chooseAttachment()} disabled={sending}><Text style={s.attachText}>＋</Text></Pressable>}
         <TextInput value={draft} onChangeText={updateDraft} placeholder="Write a message..." placeholderTextColor="#778198" multiline maxLength={5000} style={s.input} />
-        {!editingId && !isE2EEConfigured && (recorderState.isRecording
+        {!editingId && (recorderState.isRecording
           ? <Pressable style={s.recording} onPress={()=>void stopVoice()}><Text style={s.sendText}>Stop</Text></Pressable>
           : <Pressable style={s.mic} onPress={()=>void startVoice()} disabled={sending || Boolean(pendingVoice)}><Text style={s.sendText}>🎙</Text></Pressable>)}
         <Pressable onPress={() => void send()} disabled={!draft.trim() || sending} style={[s.send, (!draft.trim() || sending) && s.disabled]}><Text style={s.sendText}>{sending ? "..." : editingId ? "Save" : "Send"}</Text></Pressable>
