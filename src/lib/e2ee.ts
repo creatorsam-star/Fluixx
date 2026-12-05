@@ -178,19 +178,11 @@ export async function startE2EE(onConversationChanged: (conversationId: string) 
       const storage = await expoStore({ name: `fluixx-signal-${user.id}.db` });
       currentProtocolStore = storage;
       const getIdentityAssertion = async (request: IdentityAssertionRequest) => {
-        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError || !session?.access_token) throw new Error("Sign in to FLUIXX before enabling encrypted messaging.");
-        const response = await fetch(`${supabase.supabaseUrl}/functions/v1/signal-relay-identity`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-          body: JSON.stringify(request),
-          cache: "no-store",
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok || typeof result.assertion !== "string") {
-          throw new Error(typeof result.error === "string" ? result.error : "FLUIXX could not authenticate this encrypted device.");
+        const { data, error } = await supabase.functions.invoke("signal-relay-identity", { body: request });
+        if (error || typeof data?.assertion !== "string") {
+          throw new Error(typeof data?.error === "string" ? data.error : error?.message ?? "FLUIXX could not authenticate this encrypted device.");
         }
-        return result.assertion as string;
+        return data.assertion as string;
       };
       const client = await createHostedSignalProtocolClient({
         adapters: { storage },
