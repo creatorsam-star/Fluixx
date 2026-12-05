@@ -45,6 +45,7 @@ export default function RootLayout() {
         <Tabs.Screen name="connections" options={{ href: null }} />
         <Tabs.Screen name="creator" options={{ href: null }} />
         <Tabs.Screen name="notifications" options={{ href: null }} />
+        <Tabs.Screen name="moderation" options={{ href: null }} />
       </Tabs>
     </>
   );
