@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { searchProfiles, followUser, blockUser, getMyFollowStatus, type ProfileSearchResult } from "../lib/social";
+import { searchProfiles, followUser, blockUser, reportUser, getMyFollowStatus, type ProfileSearchResult, type UserReportReason } from "../lib/social";
 import { supabase } from "../lib/supabase";
 
 type Result = ProfileSearchResult & { followStatus: "none" | "pending" | "accepted" };
@@ -25,6 +25,23 @@ export default function DiscoverScreen() {
     } catch (error) {
       Alert.alert("Search failed", error instanceof Error ? error.message : "Please try again.");
     } finally { setBusy(false); }
+  }
+
+  function report(profile: Result) {
+    const reasons: Array<{label:string; value:UserReportReason}> = [
+      {label:"Spam",value:"spam"},
+      {label:"Harassment or bullying",value:"harassment"},
+      {label:"Impersonation",value:"impersonation"},
+      {label:"Inappropriate content",value:"inappropriate_content"},
+      {label:"Other",value:"other"},
+    ];
+    Alert.alert("Report @" + profile.username, "Choose the reason for this report.", [
+      ...reasons.map(reason => ({text:reason.label,onPress:async () => {
+        try { await reportUser(profile.id,reason.value); Alert.alert("Report submitted","Thank you. Your report has been recorded for moderation review."); }
+        catch (error) { Alert.alert("Could not submit report",error instanceof Error ? error.message : "Please try again."); }
+      }})),
+      {text:"Cancel",style:"cancel"},
+    ]);
   }
 
   async function block(profile: Result) {
@@ -63,7 +80,7 @@ export default function DiscoverScreen() {
             <Text style={s.username}>@{profile.username}{profile.is_private ? " · Private" : ""}</Text>
             {!!profile.bio && <Text style={s.bio} numberOfLines={2}>{profile.bio}</Text>}
           </View>
-          <View style={s.actions}><Pressable disabled={profile.followStatus !== "none"} style={[s.followButton, profile.followStatus !== "none" && s.followDisabled]} onPress={() => void follow(profile)}><Text style={s.followText}>{profile.followStatus === "accepted" ? "Following" : profile.followStatus === "pending" ? "Requested" : "Follow"}</Text></Pressable><Pressable style={s.blockButton} onPress={() => block(profile)}><Text style={s.blockText}>Block</Text></Pressable></View>
+          <View style={s.actions}><Pressable disabled={profile.followStatus !== "none"} style={[s.followButton, profile.followStatus !== "none" && s.followDisabled]} onPress={() => void follow(profile)}><Text style={s.followText}>{profile.followStatus === "accepted" ? "Following" : profile.followStatus === "pending" ? "Requested" : "Follow"}</Text></Pressable><Pressable style={s.blockButton} onPress={() => block(profile)}><Text style={s.blockText}>Block</Text></Pressable><Pressable style={s.reportButton} onPress={() => report(profile)}><Text style={s.reportText}>Report</Text></Pressable></View>
         </View>
       ))}
       {!busy && results.length === 0 && <View style={s.empty}><Text style={s.emptyTitle}>Search FLUIXX</Text><Text style={s.copy}>Enter a username to find accounts.</Text></View>}
@@ -94,6 +111,8 @@ const s = StyleSheet.create({
   actions:{gap:6},
   blockButton:{paddingVertical:6,alignItems:"center"},
   blockText:{color:"#FCA5A5",fontSize:9,fontWeight:"700"},
+  reportButton:{paddingVertical:4,alignItems:"center"},
+  reportText:{color:"#FCD34D",fontSize:9,fontWeight:"700"},
   empty:{alignItems:"center",padding:28,marginTop:18,backgroundColor:"#111827",borderRadius:16},
   emptyTitle:{color:"white",fontSize:16,fontWeight:"800"},
   note:{color:"#69748D",fontSize:10,lineHeight:16,marginTop:22,textAlign:"center"}
