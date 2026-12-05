@@ -4,8 +4,10 @@ import { StatusBar } from "expo-status-bar";
 import { Text } from "react-native";
 import * as Notifications from "expo-notifications";
 import { registerGlobals } from "@livekit/react-native";
+import { setTelemetryEnabled } from "react-native-executorch";
 
 registerGlobals();
+setTelemetryEnabled(false);
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
