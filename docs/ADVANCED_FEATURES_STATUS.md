@@ -17,7 +17,7 @@ Last checked: 2026-12-05. This document is intentionally strict: code present is
 ## Explicitly not production-complete
 
 ### 1. End-to-end encrypted messaging — NOT IMPLEMENTED
-Chat message bodies are still plaintext in Supabase. No E2EE claim or badge is permitted. A production implementation must use a maintained, reviewed protocol/library and include:
+Chat message bodies and uploaded chat attachments are still plaintext in Supabase. The chat screen now displays a warning that messaging is not end-to-end encrypted and advises against sending highly sensitive information. No E2EE claim or badge is permitted. A production implementation must use a maintained, reviewed protocol/library and include:
 - per-device identity and signed prekeys;
 - authenticated key exchange and device verification;
 - persistent, encrypted session state and key rotation;
@@ -27,7 +27,7 @@ Chat message bodies are still plaintext in Supabase. No E2EE claim or badge is p
 - migration strategy for existing plaintext conversations;
 - independent cryptographic review and negative security tests.
 
-Do not write custom cryptography or simply encrypt the body with a shared app key. That would not be E2EE. The current candidate React Native Signal wrappers have licensing/maintenance/audit concerns, so no unsafe dependency was added.
+Do not write custom cryptography or simply encrypt the body with a shared app key. That would not be E2EE. A current Expo-compatible candidate, `@open-e2ee/signal-protocol-sdk`, advertises a pure-TypeScript Signal Protocol profile and MIT/Apache-2.0 licensing. Its public materials do not establish an independent security audit, and its hosted relay introduces an external processor/dependency. It is therefore a research candidate, not approved for production use. Do not add it or migrate live messages until its protocol specification, source, security review, device storage, relay/data processing terms, attachment flow and multi-device behavior have been independently assessed. No custom crypto or fallback-to-plaintext path is acceptable.
 
 ### 2. LiveKit — SERVER AND SECRETS CONFIGURED; RUNTIME NOT DEVICE-VERIFIED
 The user created a LiveKit Cloud project and reported adding `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` to Supabase Edge Function secrets. The `livekit-token` Edge Function is ACTIVE (version 4) with JWT verification enabled; Supabase documents that newly set secrets are available to functions immediately, so redeployment is not required just to load secrets. This confirms configuration work, not a successful media connection. The app still needs a two-device runtime check for camera/microphone publishing, push delivery, reconnection, call end/decline, and live host/viewer/speaker permissions. The API secret must remain in Supabase only.
@@ -35,7 +35,7 @@ The API secret must remain in Supabase only. If credentials need rotation, repla
 
 
 ### 3. Advanced 3D AR — NOT IMPLEMENTED
-The current lens screen is 2D overlays anchored to detected face bounds. It is not a 3D face-mesh lens engine. 3D mesh deformation, depth/occlusion, animated 3D assets, hand tracking, lens authoring/marketplace and GPU tuning remain future work. Do not represent the existing 2D overlays as Snapchat-grade AR. A real 3D implementation requires a compatible maintained native AR/face-mesh SDK, device support review, licensing review and physical-device profiling; no safe zero-cost drop-in implementation has been verified.
+The current lens screen is 2D overlays anchored to detected face bounds. It is not a 3D face-mesh lens engine. No compatible, maintained, zero-cost native SDK has yet passed licensing, Android 12 compatibility, Expo SDK 57 integration and security review; no speculative native dependency has been added. 3D mesh deformation, depth/occlusion, animated 3D assets, hand tracking, lens authoring/marketplace and GPU tuning remain future work. Do not represent the existing 2D overlays as Snapchat-grade AR. A real 3D implementation requires a compatible maintained native AR/face-mesh SDK, device support review, licensing review and physical-device profiling; no safe zero-cost drop-in implementation has been verified.
 
 ### 4. Full device, security and performance testing — NOT COMPLETED
 CI passing is static validation, not a device test, penetration test or load test. No physical Android/iOS device run, two-account acceptance run, independent E2EE review, RLS penetration test or concurrency/load test has been certified.
