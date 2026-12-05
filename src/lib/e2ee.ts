@@ -2,10 +2,13 @@ import "react-native-get-random-values";
 import * as SQLite from "expo-sqlite";
 import * as SecureStore from "expo-secure-store";
 import { File, Paths } from "expo-file-system";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import {
   approveHostedSignalProtocolRelayDeviceLink,
   createHostedSignalProtocolClient,
+  pullHostedSignalProtocolRelayAfterWake,
+  registerHostedSignalProtocolRelayPush,
+  removeHostedSignalProtocolRelayPush,
   joinHostedSignalProtocolRelayAccount,
   listHostedSignalProtocolRelayDevices,
   removeHostedSignalProtocolRelayDevice,
@@ -464,6 +467,38 @@ export async function listE2EEDevices(): Promise<readonly HostedSignalProtocolRe
 export async function removeE2EEDevice(deviceId: number) {
   const { client } = await startE2EE(noOpE2EEListener);
   await removeHostedSignalProtocolRelayDevice(client, deviceId);
+}
+
+export async function registerE2EERelayPushWake(token: string) {
+  if (!relayUrl) return;
+  const { client } = await startE2EE(noOpE2EEListener);
+  const platform = Platform.OS === "ios" ? "ios" : Platform.OS === "android" ? "android" : null;
+  if (!platform) return;
+  await registerHostedSignalProtocolRelayPush({
+    client,
+    registration: { platform, provider: "expo", profile: "background-only", token },
+  });
+}
+
+export async function removeE2EERelayPushWake() {
+  if (!relayUrl || !clientPromise) return;
+  const client = await clientPromise;
+  await removeHostedSignalProtocolRelayPush({ client });
+}
+
+export async function pullE2EEAfterWake() {
+  if (!relayUrl) return;
+  const alreadyRunning = clientPromise !== null;
+  const { client } = await startE2EE(noOpE2EEListener);
+  try {
+    for (let pass = 0; pass < 3; pass += 1) {
+      const result = await pullHostedSignalProtocolRelayAfterWake({ client, deadlineMs: 6500 });
+      if (result.retainedWork !== true) break;
+    }
+  } finally {
+    stopE2EEListener(noOpE2EEListener);
+    if (!alreadyRunning) await stopE2EE();
+  }
 }
 
 export async function getE2EESafetyNumber(peerRelayUserId: string) {
