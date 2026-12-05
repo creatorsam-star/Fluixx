@@ -107,10 +107,6 @@ export default function RemixRecordingScreen() {
         publishUri = "file://" + outputPath;
         publishName = "fluixx-stitch.mp4";
       }
-      const publishResponse = await fetch(publishUri);
-      if (!publishResponse.ok) throw new Error("The final video could not be read.");
-      const publishBlob = await publishResponse.blob();
-      if (publishBlob.size > 25 * 1024 * 1024) throw new Error("The final stitched video is larger than FLUIXX's 25 MB limit. Record a shorter response.");
       if (!isStitch) {
         if (!sourceUrl) throw new Error("The original video is not available.");
         if (!FileSystem.cacheDirectory) throw new Error("Local cache storage is unavailable.");
@@ -154,6 +150,11 @@ export default function RemixRecordingScreen() {
         publishUri = duetOutput;
         publishName = "fluixx-duet.mp4";
       }
+      // Measure the actual exported file, not the raw camera recording.
+      const publishResponse = await fetch(publishUri);
+      if (!publishResponse.ok) throw new Error("The exported video could not be read.");
+      const publishBlob = await publishResponse.blob();
+      if (publishBlob.size > 25 * 1024 * 1024) throw new Error("The exported video is larger than FLUIXX's 25 MB limit. Record a shorter response.");
       const uploaded = await uploadUserMedia({
         uri: publishUri,
         mimeType: "video/mp4",
@@ -164,7 +165,7 @@ export default function RemixRecordingScreen() {
       });
       await publishPost(uploaded.storage_path, "video", caption.trim(), "public", id);
       Alert.alert(isStitch ? "Stitch published" : "Duet published", isStitch
-        ? "Your post now contains the first five seconds of the original followed by your response, with original-creator attribution."
+        ? "Your post contains the selected segment of the original followed by your response, with original-creator attribution."
         : "Your response is published with a link back to the original creator.");
       router.back();
     } catch (error) {
