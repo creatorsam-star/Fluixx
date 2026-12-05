@@ -54,7 +54,19 @@ Deno.serve(async(req:Request)=>{
     .delete().eq("call_id",call.id).eq("recipient_id",call.callee_id);
    return reply({error:"Expo push service rejected delivery",status:response.status},502);
   }
-  results.push(await response.json());
+  const providerBody = await response.json().catch(() => null);
+  if (!providerBody || !Array.isArray(providerBody.data) || providerBody.data.length !== payloads.slice(i, i + 100).length) {
+   // An ambiguous provider response may mean delivery occurred; retain the claim.
+   return reply({error:"Push delivery result is uncertain; duplicate retry suppressed"},502);
+  }
+  results.push(providerBody);
+  const ticketErrors = providerBody.data.filter((ticket:any) => ticket?.status === "error");
+  const ticketSuccesses = providerBody.data.filter((ticket:any) => ticket?.status === "ok");
+  if (ticketErrors.length && !ticketSuccesses.length && i + 100 >= payloads.length) {
+   await admin.schema("private").from("call_push_delivery_claims")
+    .delete().eq("call_id",call.id).eq("recipient_id",call.callee_id);
+   return reply({error:"Expo rejected every device notification",details:ticketErrors.map((ticket:any)=>ticket.message??"Push ticket error")},502);
+  }
  }
  return reply({sent:valid.length,results});
 });
