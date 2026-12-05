@@ -63,10 +63,10 @@ The first device identity is stored in encrypted local storage. Losing that devi
 - Image, video, and voice attachments use the Relay's encrypted attachment workflow. The app uploads ciphertext and sends the decryption pointer inside an E2EE message. The decrypted file is cached in the app's private cache while needed and the app attempts to delete cached decrypted files on sign-out.
 - The Relay sees routing, timing, and size metadata, not plaintext.
 - The local message history and protocol state use SQLCipher-backed device storage. The app refuses to open its local history if SQLCipher is unavailable.
-- Legacy messages already stored in Supabase remain plaintext; this change does not retroactively encrypt them.
-- E2EE mode blocks plaintext fallback. If the Relay, peer identity, or local encrypted storage is unavailable, sending is blocked.
-- E2EE is currently limited to direct one-to-one chats. Group chat sends remain blocked when E2EE is configured.
-- Device linking/recovery, E2EE read receipts, Relay push-wake integration, E2EE group chats, and independent security review remain outstanding.
+- Legacy messages already stored in Supabase are hidden from clients once any conversation participant enrolls in E2EE. They remain plaintext at rest until both participants use the explicit **Delete old unencrypted history** action. That action deletes the legacy message rows, receipts, and unshared attachment files; files still referenced by posts or Stories are preserved. This is deletion, not retroactive encryption.
+- E2EE mode blocks plaintext fallback in the client and database. The database rejects new plaintext messages and updates in any conversation containing an E2EE-enrolled member.
+- Direct one-to-one chats support E2EE. Group chat sending is blocked when E2EE is configured; group E2EE has not been implemented.
+- Encrypted read receipts, device linking/revocation, generic background push wakes, and contact safety-number confirmation are implemented. Account recovery after losing all linked devices, full group E2EE, and independent security review remain outstanding.
 - The OpenE2EE SDK states that it has not been independently audited. Do not treat this as a security certification.
 
 ## Sandbox limits
