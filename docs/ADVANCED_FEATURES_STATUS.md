@@ -4,7 +4,7 @@ This document separates implemented foundations from features that must not be a
 
 ## Implemented in this milestone
 
-- Duet response capture route: plays the original above a live camera preview, records a response (up to 60 seconds), uploads it to the signed-in user's private media storage, and publishes a linked response through `posts.remix_of`. A final split-screen duet render is still outstanding.
+- Duet response capture route: plays the original above a live camera preview, records a response (up to 60 seconds), uploads it to the signed-in user's private media storage, and publishes a linked response through `posts.remix_of`. A native multi-track compositor now crops the source and response into two vertical panes, renders one 1080×1920 output, and mixes both audio tracks at 50%. This depends on the pre-release `@projectyoked/expo-media-engine` native module and still requires real-device verification.
 - Stitch export now downloads the original, trims its first five seconds, compresses both source and response locally to 720px, concatenates them into one video with the native MediaToolkit engine, then uploads the combined result with original-post attribution. The source and response must have matching portrait/landscape orientation; a full source-segment picker and soundtrack mixing controls are still outstanding.
 - Feed shows Duet and Stitch actions only on video posts.
 - Native video editor is mounted in the Create screen and uses the native editor for trimming, crop, cover, filters, adjustments, speed, text, stickers and drawing. Exports are compressed before upload and still obey the 25 MiB file cap.
@@ -14,7 +14,7 @@ This document separates implemented foundations from features that must not be a
 
 ### Duet/stitch limitation
 
-Stitch now renders one sequential video (first five seconds of source, then the response) on-device. It does not yet provide a user-selected source segment. Duet still records a linked response separately; it does **not** render both tracks into a single split-screen file or mix the original soundtrack. That requires a native multi-track compositor on Android and iOS. Do not market duet as finished TikTok-style compositing.
+Stitch now renders one sequential video (first five seconds of source, then the response) on-device. It does not yet provide a user-selected source segment. Duet now attempts a split-screen 1080×1920 composition with a native multi-track engine and mixes both audio tracks. The compositor is an alpha release and must pass Android/iOS native build and physical-device tests before the feature is considered production-ready.
 
 ## Not yet implemented
 
@@ -46,7 +46,7 @@ An optional FLUIXX AI Studio now uses React Native ExecuTorch with a local 1.2B 
 ### Required before public release
 - Two-account and two-device tests for calls, messaging, private accounts, blocks, stories, close friends, and media access.
 - LiveKit server setup with configured secrets, then two-account call and live-stream acceptance, call cleanup, reconnect, and background tests.
-- Duet split-screen compositor and soundtrack mix; stitch source-segment selection.
+- Validate duet split-screen compositor and soundtrack mix on physical Android/iOS devices; add stitch source-segment selection.
 - RLS negative tests proving one user cannot read another user's private media, messages, receipts, keys, or call rooms.
 - E2EE cryptographic review, device-change/recovery tests, and attachment encryption tests.
 - Android low/mid/high-tier device tests, network-loss/reconnect tests, thermal/battery checks, memory profiling during long feeds, and video export stress tests.
@@ -67,3 +67,5 @@ The `livekit-token` and `send-call-push` Edge Functions are deployed with JWT ve
 - Face tracking uses `@rbayuokt/expo-face-vision` 0.1.x. Its release is pre-1.0; validate Android and iOS builds and device-specific camera orientation before shipping broadly.
 - On-device AI uses `react-native-executorch` and `react-native-blob-util`. First-run model download is large and device support is not universal. The current user's Android 12 phone cannot run the bundled LLM model.
 - Chat E2EE remains deliberately disabled. The current chat still stores plaintext `body` values. A candidate community React Native libsignal wrapper is not an official Signal distribution, is AGPL-licensed, and requires the app to implement persistent identity/session/prekey stores; it has not passed independent review. Do not label chat encrypted until a supported, reviewed Signal/MLS integration and key lifecycle are complete.
+
+- Duet composition currently uses `@projectyoked/expo-media-engine@1.0.0-alpha-4`; this is a pre-release native dependency and must be treated as unverified until EAS native builds and device exports pass.
