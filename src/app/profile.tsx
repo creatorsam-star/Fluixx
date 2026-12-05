@@ -107,7 +107,7 @@ export default function ProfileScreen() {
       <View style={s.avatar}><Text style={s.initial}>{(displayName || username || "F").slice(0,1).toUpperCase()}</Text></View>
       <Text style={s.title}>{hasProfile ? "Edit your profile" : "Finish your profile"}</Text>
       <Text style={s.email}>{email}</Text>
-      <View style={s.stats}><View style={s.stat}><Text style={s.statNumber}>{followCounts.followers}</Text><Text style={s.statLabel}>Followers</Text></View><View style={s.stat}><Text style={s.statNumber}>{followCounts.following}</Text><Text style={s.statLabel}>Following</Text></View></View>
+      <View style={s.stats}><Pressable style={s.stat} onPress={() => router.push("/connections?type=followers")}><Text style={s.statNumber}>{followCounts.followers}</Text><Text style={s.statLabel}>Followers</Text></Pressable><Pressable style={s.stat} onPress={() => router.push("/connections?type=following")}><Text style={s.statNumber}>{followCounts.following}</Text><Text style={s.statLabel}>Following</Text></Pressable></View>
       <TextInput value={username} onChangeText={setUsername} placeholder="Username (3–20 characters)" placeholderTextColor="#778098" autoCapitalize="none" style={s.input} maxLength={20} />
       <TextInput value={displayName} onChangeText={setDisplayName} placeholder="Display name" placeholderTextColor="#778098" style={s.input} maxLength={40} />
       <TextInput value={bio} onChangeText={setBio} placeholder="Bio (optional, up to 160 characters)" placeholderTextColor="#778098" style={[s.input,s.bio]} multiline maxLength={160} />
