@@ -13,12 +13,13 @@ const PROMPTS = [
 
 export default function AIStudioScreen(){
  const session=useLLMChatSession(models.llm.LFM2_5_1_2B.DEFAULT);
+ const platformSupported=Platform.OS!=="android" || Number(Platform.Version)>=33;
  const [input,setInput]=useState("");
  const [result,setResult]=useState("");
  const [busy,setBusy]=useState(false);
  const [mode,setMode]=useState(PROMPTS[0]);
  async function generate(){
-  if(!input.trim()||!session.isReady||!session.sendMessage||busy)return;
+  if(!platformSupported||!input.trim()||!session.isReady||!session.sendMessage||busy)return;
   setBusy(true);setResult("");
   try{
    const turn=await session.sendMessage(mode.prompt+input.trim());
@@ -33,13 +34,13 @@ export default function AIStudioScreen(){
    <Text style={s.title}>Your private creator assistant</Text>
    <Text style={s.copy}>Generates on your device. No cloud AI key or per-request fee. The first model download is large and needs Wi-Fi and free storage.</Text>
    <View style={s.status}>
-    {session.isReady?<Text style={s.ready}>● AI model ready</Text>:<><ActivityIndicator color="#A78BFA"/><Text style={s.statusText}>Preparing model · {Math.round((session.downloadProgress??0)*100)}%</Text></>}
+    {!platformSupported?<Text style={s.statusText}>This Android version is not supported for local LLM inference. Android 13+ is required.</Text>:session.isReady?<Text style={s.ready}>● AI model ready</Text>:<><ActivityIndicator color="#A78BFA"/><Text style={s.statusText}>Preparing model · {Math.round(session.downloadProgress??0)}%</Text></>}
    </View>
    <Text style={s.label}>Choose a tool</Text>
    <View style={s.modes}>{PROMPTS.map(item=><Pressable key={item.label} onPress={()=>setMode(item)} style={[s.mode,mode.label===item.label&&s.modeActive]}><Text style={[s.modeText,mode.label===item.label&&s.modeTextActive]}>{item.label}</Text></Pressable>)}</View>
    <Text style={s.label}>What are you creating?</Text>
    <TextInput value={input} onChangeText={setInput} multiline maxLength={4000} placeholder="Describe your post, topic, audience, or draft caption…" placeholderTextColor="#78839A" style={s.input}/>
-   <Pressable onPress={()=>void generate()} disabled={!session.isReady||!input.trim()||busy} style={[s.button,(!session.isReady||!input.trim()||busy)&&s.disabled]}><Text style={s.buttonText}>{busy?"Generating…":"Generate on device"}</Text></Pressable>
+   <Pressable onPress={()=>void generate()} disabled={!platformSupported||!session.isReady||!input.trim()||busy} style={[s.button,(!session.isReady||!input.trim()||busy)&&s.disabled]}><Text style={s.buttonText}>{busy?"Generating…":"Generate on device"}</Text></Pressable>
    {!!result&&<View style={s.result}><Text style={s.resultTitle}>AI result</Text><Text selectable style={s.resultText}>{result}</Text><Pressable onPress={()=>{setInput(result);setResult("");}}><Text style={s.useResult}>Use result as draft</Text></Pressable></View>}
    <Text style={s.disclaimer}>Device support varies. This model requires a compatible native build and supported hardware (Android 13+ or iOS 17+ for the runtime; model support varies). If the device cannot run it, the feature remains unavailable rather than sending your content to a server.</Text>
   </ScrollView>
