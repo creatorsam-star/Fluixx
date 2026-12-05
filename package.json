@@ -57,7 +57,8 @@
     "@open-e2ee/signal-protocol-sdk": "15.0.0",
     "expo-sqlite": "~57.0.7",
     "expo-secure-store": "~57.0.4",
-    "react-native-get-random-values": "2.1.0"
+    "react-native-get-random-values": "2.1.0",
+    "expo-task-manager": "~57.0.24"
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
