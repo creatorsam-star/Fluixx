@@ -59,4 +59,5 @@ Work in small, testable milestones. Do not enable paid infrastructure without re
 - [Stage 3 media](docs/STAGE_3_MEDIA.md)
 - [Stage 4 social graph](docs/STAGE_4_SOCIAL.md)
 - [Android and security testing checklist](docs/TESTING_CHECKLIST.md)
+- [Stage 8 Premium](docs/STAGE_8_PREMIUM.md)
 - [Build roadmap](docs/ROADMAP.md)
