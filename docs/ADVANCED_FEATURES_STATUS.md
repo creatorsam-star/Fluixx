@@ -21,7 +21,7 @@ The current response recorder saves a separate response video with attribution. 
 A true lens system needs real-time face landmark tracking, a GPU/rendering pipeline, effect assets, device-specific performance tuning, and camera privacy controls. Basic stickers or static overlays are not AR face lenses. Do not expose a fake lens toggle as a working feature.
 
 ### Voice/video calls and live streaming
-Recommended transport: LiveKit React Native SDK with a server-issued, short-lived room token. A backend token issuer must authenticate every user and authorize conversation membership or live-room host/viewer roles. Never place LiveKit API secrets in the mobile app. The project currently has no configured LiveKit server URL/API credentials or deployed token issuer. Call-session and live-room tables are now present with RLS, but no client can obtain a media token and the tables do not carry media. Cloud media relay or self-hosting needs infrastructure and may incur cost; no paid service has been enabled.
+Transport foundation now uses the LiveKit React Native SDK and a deployed `livekit-token` Supabase Edge Function. The function validates the signed-in user, checks call participants or live-room host/member status, and issues a 10-minute room token with publish permissions scoped to the role. The app has call initiation controls, a LiveKit room screen, and a Go Live flow. Native media still requires a configured LiveKit server. Set `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` as Supabase Edge Function secrets; never put these values in the app or GitHub. Until those secrets point to a real LiveKit server, the function deliberately returns a setup error and calls/live streams cannot connect. Incoming-call notification/acceptance flow, call lifecycle cleanup, background call handling, and physical-device verification remain outstanding. Cloud media relay or self-hosting needs infrastructure and may incur cost; no paid service has been enabled.
 
 ### End-to-end encrypted messaging
 Current FLUIXX chat is not E2EE. A safe implementation requires a reviewed protocol (for example, Matrix Olm/Megolm or MLS), per-device identity keys, authenticated key exchange, device verification, key rotation/recovery, encrypted attachments, and migration away from plaintext message bodies. Push notifications must not leak plaintext. Do not roll custom cryptography or display an E2EE badge until independently reviewed and tested.
@@ -44,6 +44,7 @@ No AI provider key or on-device model is configured. Keep AI optional and privac
 
 ### Required before public release
 - Two-account and two-device tests for calls, messaging, private accounts, blocks, stories, close friends, and media access.
+- LiveKit server setup, token issuance with configured secrets, incoming-call alert/acceptance, and call cleanup.
 - RLS negative tests proving one user cannot read another user's private media, messages, receipts, keys, or call rooms.
 - E2EE cryptographic review, device-change/recovery tests, and attachment encryption tests.
 - Android low/mid/high-tier device tests, network-loss/reconnect tests, thermal/battery checks, memory profiling during long feeds, and video export stress tests.
@@ -51,3 +52,8 @@ No AI provider key or on-device model is configured. Keep AI optional and privac
 - Accessibility, moderation-abuse, rate-limit, backup/restore, and incident-response drills.
 
 Passing static CI and Supabase advisors is not a penetration test, a load test, or proof of device-level correctness.
+
+
+## LiveKit setup blocker
+
+The `livekit-token` Edge Function is deployed with JWT verification enabled. Configure the three LiveKit secrets in Supabase Edge Function secrets before testing media. A LiveKit Cloud project or a self-hosted LiveKit server is required; a self-hosted server still needs a reachable host, UDP/TCP networking, TLS, and TURN for reliable mobile connectivity. No paid plan or server was activated by this implementation.
