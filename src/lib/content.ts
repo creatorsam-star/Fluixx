@@ -65,10 +65,14 @@ export async function publishStory(mediaPath: string, mediaType: "image" | "vide
 export async function loadFeed(limit = 30): Promise<FeedPost[]> {
   const userId = await currentUserId();
   const { data, error } = await supabase.from("posts")
-    .select("id, author_id, media_path, media_type, caption, visibility, created_at, profiles(username,display_name)")
+    .select("id, author_id, media_path, media_type, caption, visibility, created_at")
     .order("created_at", { ascending: false }).limit(Math.min(Math.max(limit, 1), 50));
   if (error) throw error;
   const rows = data ?? [];
+  const authorIds = [...new Set(rows.map(row => row.author_id))];
+  const { data: profiles, error: profileError } = authorIds.length ? await supabase.from("profiles").select("id,username,display_name").in("id", authorIds) : { data: [], error: null };
+  if (profileError) throw profileError;
+  const profileMap = new Map((profiles ?? []).map(profile => [profile.id, profile]));
   const ids = rows.map(row => row.id);
   const [likesResult, commentsResult] = ids.length ? await Promise.all([
     supabase.from("post_likes").select("post_id,user_id").in("post_id", ids),
@@ -81,7 +85,7 @@ export async function loadFeed(limit = 30): Promise<FeedPost[]> {
     try { mediaUrl = await signedMedia(row.media_path); } catch { /* content may have been removed */ }
     const likes = (likesResult.data ?? []).filter(item => item.post_id === row.id);
     return {
-      ...row, author: Array.isArray(row.profiles) ? row.profiles[0] : row.profiles,
+      ...row, author: profileMap.get(row.author_id) ?? null,
       mediaUrl, likeCount: likes.length, likedByMe: likes.some(item => item.user_id === userId),
       commentCount: (commentsResult.data ?? []).filter(item => item.post_id === row.id).length,
     } as FeedPost;
@@ -98,10 +102,14 @@ export async function togglePostLike(postId: string, liked: boolean) {
 
 export async function listPostComments(postId: string) {
   const { data, error } = await supabase.from("post_comments")
-    .select("id,author_id,body,created_at,profiles(username,display_name)")
+    .select("id,author_id,body,created_at")
     .eq("post_id", postId).order("created_at", { ascending: true }).limit(100);
   if (error) throw error;
-  return (data ?? []).map((row: any) => ({ ...row, author: Array.isArray(row.profiles) ? row.profiles[0] : row.profiles }));
+  const authorIds = [...new Set((data ?? []).map((row: any) => row.author_id))];
+  const { data: profiles, error: profileError } = authorIds.length ? await supabase.from("profiles").select("id,username,display_name").in("id", authorIds) : { data: [], error: null };
+  if (profileError) throw profileError;
+  const profileMap = new Map((profiles ?? []).map(profile => [profile.id, profile]));
+  return (data ?? []).map((row: any) => ({ ...row, author: profileMap.get(row.author_id) ?? null }));
 }
 
 export async function addPostComment(postId: string, body: string) {
@@ -115,13 +123,17 @@ export async function addPostComment(postId: string, body: string) {
 export async function loadStories(): Promise<StoryItem[]> {
   await currentUserId();
   const { data, error } = await supabase.from("stories")
-    .select("id,author_id,media_path,media_type,caption,audience,expires_at,created_at,profiles(username,display_name)")
+    .select("id,author_id,media_path,media_type,caption,audience,expires_at,created_at")
     .gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(40);
   if (error) throw error;
+  const authorIds = [...new Set((data ?? []).map((row: any) => row.author_id))];
+  const { data: profiles, error: profileError } = authorIds.length ? await supabase.from("profiles").select("id,username,display_name").in("id", authorIds) : { data: [], error: null };
+  if (profileError) throw profileError;
+  const profileMap = new Map((profiles ?? []).map(profile => [profile.id, profile]));
   return Promise.all((data ?? []).map(async (row: any) => {
     let mediaUrl: string | undefined;
     try { mediaUrl = await signedMedia(row.media_path); } catch { /* expired or inaccessible */ }
-    return { ...row, author: Array.isArray(row.profiles) ? row.profiles[0] : row.profiles, mediaUrl } as StoryItem;
+    return { ...row, author: profileMap.get(row.author_id) ?? null, mediaUrl } as StoryItem;
   }));
 }
 
