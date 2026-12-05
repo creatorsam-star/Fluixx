@@ -123,13 +123,15 @@ export async function sendTextMessage(conversationId: string, body: string): Pro
   const text = body.trim();
   if (!text) return;
   if (text.length > 5000) throw new Error("Messages must be 5,000 characters or fewer.");
-  const { error } = await supabase.from("messages").insert({
+  const { data, error } = await supabase.from("messages").insert({
     conversation_id: conversationId,
     sender_id: user.id,
     message_type: "text",
     body: text,
-  });
+  }).select("id").single();
   if (error) throw error;
+  // Push is best-effort: the message remains sent even if push delivery is unavailable.
+  await supabase.functions.invoke("send-chat-push", { body: { message_id: data.id } }).catch(() => undefined);
 }
 
 export async function sendMediaMessage(conversationId: string, uri: string, mimeType: string, messageType: "image" | "video" | "voice") {
@@ -142,12 +144,13 @@ export async function sendMediaMessage(conversationId: string, uri: string, mime
   if (!blob.size || blob.size > 25 * 1024 * 1024) throw new Error("Attachments must be 25 MB or smaller.");
   const { error: uploadError } = await supabase.storage.from("user-media").upload(path, blob, { contentType: mimeType, upsert: false });
   if (uploadError) throw uploadError;
-  const { error } = await supabase.from("messages").insert({
+  const { data, error } = await supabase.from("messages").insert({
     conversation_id: conversationId, sender_id: user.id, message_type: messageType,
     media_path: path, body: null,
-  });
+  }).select("id").single();
   if (error) {
     await supabase.storage.from("user-media").remove([path]);
     throw error;
   }
+  await supabase.functions.invoke("send-chat-push", { body: { message_id: data.id } }).catch(() => undefined);
 }
