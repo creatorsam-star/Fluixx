@@ -3,9 +3,18 @@ import { Tabs, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Text } from "react-native";
 import * as Notifications from "expo-notifications";
+import * as TaskManager from "expo-task-manager";
 import { registerGlobals } from "@livekit/react-native";
 import { supabase } from "../lib/supabase";
-import { stopE2EE } from "../lib/e2ee";
+import { pullE2EEAfterWake, stopE2EE } from "../lib/e2ee";
+
+const E2EE_RELAY_WAKE_TASK = "FLUIXX_E2EE_RELAY_WAKE";
+
+TaskManager.defineTask(E2EE_RELAY_WAKE_TASK, async ({ error }) => {
+  if (error) return;
+  try { await pullE2EEAfterWake(); } catch { /* the Relay mailbox remains durable for the next wake or foreground pull */ }
+});
+void Notifications.registerTaskAsync(E2EE_RELAY_WAKE_TASK).catch(() => undefined);
 
 registerGlobals();
 
