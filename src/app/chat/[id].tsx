@@ -292,7 +292,7 @@ export default function ChatScreen() {
       }} />
       <View style={[s.securityNotice, e2eeActive && { backgroundColor: "#123526", borderColor: "#277A50" }]}>
         <Text style={s.securityTitle}>{e2eeActive ? "🔒 End-to-end encrypted text chat" : isE2EEConfigured ? "🔒 E2EE setup incomplete — sending is blocked" : "🔒 Transport encryption only — not end-to-end encrypted"}</Text>
-        <Text style={s.securityCopy}>{e2eeActive ? "Text and attachments are encrypted on this device and decrypted on the recipient's device. The Relay cannot read them. Verify the contact's safety number." : isE2EEConfigured ? "FLUIXX will not fall back to plaintext. Check the Relay configuration and device build." : "Chat text and attachments are not yet protected by device-to-device encryption. Do not send passwords, financial details, or highly sensitive information here."}</Text>
+        <Text style={s.securityCopy}>{e2eeActive ? "Text and attachments are encrypted on this device and decrypted on the recipient's device. The Relay cannot read them. Verify the contact's safety number. Typing and presence metadata may still be visible to FLUIXX services." : isE2EEConfigured ? "FLUIXX will not fall back to plaintext. Check the Relay configuration and device build." : "Chat text and attachments are not yet protected by device-to-device encryption. Do not send passwords, financial details, or highly sensitive information here."}</Text>
         {e2eeActive && <Pressable onPress={purgeLegacyHistory} disabled={sending}><Text style={s.purgeLink}>Delete old unencrypted history</Text></Pressable>}
       </View>
       {loading ? <ActivityIndicator color="#A78BFA" style={{ flex: 1 }} /> : (
