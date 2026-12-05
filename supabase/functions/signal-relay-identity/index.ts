@@ -39,7 +39,7 @@ Deno.serve(async (req: Request) => {
   if (!request || typeof request !== "object" ||
       request.environment !== config.environment ||
       request.publishableKey !== config.publishableKey ||
-      !["register", "refresh", "recover"].includes(request.purpose) ||
+      !["register", "refresh"].includes(request.purpose) ||
       (request.assurance !== undefined && request.assurance !== "normal") ||
       request.migration !== undefined) {
     return json({ error: "The E2EE identity request is not permitted." }, 400);
