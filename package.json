@@ -50,7 +50,8 @@
     "react-native-blob-util": "^0.24.11",
     "react-native-media-toolkit": "2.4.4",
     "react-native-nitro-modules": "^0.35.5",
-    "@projectyoked/expo-media-engine": "1.0.0-alpha-4"
+    "@projectyoked/expo-media-engine": "1.0.0-alpha-4",
+    "expo-modules-core": "57.0.26"
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
