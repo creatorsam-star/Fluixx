@@ -5,7 +5,7 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioPlayer, useAudioRecorder, useAudioRecorderState } from "expo-audio";
 import { deleteTextMessage, editTextMessage, listMessages, sendMediaMessage, sendTextMessage, type ChatMessage } from "../../lib/messaging";
-import { confirmE2EESafetyNumber, deleteE2EEText, downloadE2EEAttachment, editE2EEText, getE2EEPeerRelayId, getE2EESafetyNumber, isE2EEConfigured, listE2EEMessages, sendE2EEAttachment, sendE2EEText, startE2EE, stopE2EEListener } from "../../lib/e2ee";
+import { confirmE2EESafetyNumber, deleteE2EEText, downloadE2EEAttachment, editE2EEText, getE2EEPeerRelayId, getE2EESafetyNumber, isE2EEConfigured, listE2EEMessages, sendE2EEAttachment, sendE2EEReadReceipts, sendE2EEText, startE2EE, stopE2EEListener } from "../../lib/e2ee";
 import { supabase } from "../../lib/supabase";
 
 function ChatVideo({ url }: { url: string }) {
@@ -27,6 +27,7 @@ export default function ChatScreen() {
   const [myRelayId, setMyRelayId] = useState("");
   const [peerRelayId, setPeerRelayId] = useState("");
   const relayIdRef = useRef("");
+  const peerRelayIdRef = useRef("");
   const [myId, setMyId] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -39,7 +40,12 @@ export default function ChatScreen() {
 
   const e2eeListener = useCallback((conversationId: string) => {
     if (conversationId !== id || !relayIdRef.current) return;
-    void listE2EEMessages(conversationId, relayIdRef.current).then(setMessages).catch(() => undefined);
+    void (async () => {
+      if (peerRelayIdRef.current) {
+        await sendE2EEReadReceipts(conversationId, peerRelayIdRef.current, relayIdRef.current).catch(() => undefined);
+      }
+      setMessages(await listE2EEMessages(conversationId, relayIdRef.current));
+    })().catch(() => undefined);
   }, [id]);
 
   const load = useCallback(async () => {
@@ -53,6 +59,7 @@ export default function ChatScreen() {
         relayIdRef.current = relayUserId;
         setMyRelayId(relayUserId);
         setPeerRelayId("");
+        peerRelayIdRef.current = "";
         const { data: members, error: memberError } = await supabase.from("conversation_members").select("user_id").eq("conversation_id", id);
         if (memberError) throw memberError;
         if ((members ?? []).length !== 2) throw new Error("End-to-end encryption is currently available only in direct one-to-one chats. Group chat sending remains blocked; no plaintext fallback is allowed.");
@@ -60,6 +67,8 @@ export default function ChatScreen() {
         if (!peer) throw new Error("A direct-message recipient was not found.");
         const peerId = await getE2EEPeerRelayId(peer.user_id);
         setPeerRelayId(peerId);
+        peerRelayIdRef.current = peerId;
+        await sendE2EEReadReceipts(id, peerId, relayUserId);
         setMessages(await listE2EEMessages(id, relayUserId));
         setE2eeActive(true);
       } else {
