@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useVideoPlayer, VideoView } from "expo-video";
 import { Stack, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioPlayer, useAudioRecorder, useAudioRecorderState } from "expo-audio";
 import { listMessages, sendMediaMessage, sendTextMessage, type ChatMessage } from "../../lib/messaging";
 import { supabase } from "../../lib/supabase";
+
+function ChatVideo({ url }: { url: string }) {
+  const player = useVideoPlayer(url, instance => { instance.loop = false; });
+  return <VideoView player={player} style={s.attachmentVideo} nativeControls contentFit="contain" />;
+}
 
 function VoiceBubble({ url }: { url: string }) {
   const player = useAudioPlayer(url);
@@ -127,5 +133,5 @@ const s = StyleSheet.create({
  attach:{backgroundColor:"#27213F",width:42,height:44,borderRadius:12,alignItems:"center",justifyContent:"center"},attachText:{color:"#D6CCFF",fontSize:23},
  mic:{backgroundColor:"#27213F",width:42,height:44,borderRadius:12,alignItems:"center",justifyContent:"center"},recording:{backgroundColor:"#9F1239",paddingHorizontal:12,paddingVertical:14,borderRadius:12},
  voice:{flexDirection:"row",alignItems:"center",gap:10,minWidth:145},voiceIcon:{color:"white",fontSize:17},voiceText:{color:"white",fontWeight:"700",fontSize:12},
- attachmentImage:{width:200,height:180,borderRadius:10},pending:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",padding:10,backgroundColor:"#201A3A"},pendingText:{color:"white",fontSize:11},cancel:{color:"#FDA4AF",fontSize:11,fontWeight:"800"}
+ attachmentImage:{width:200,height:180,borderRadius:10},attachmentVideo:{width:240,height:220,borderRadius:10,backgroundColor:"#05070D"},pending:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",padding:10,backgroundColor:"#201A3A"},pendingText:{color:"white",fontSize:11},cancel:{color:"#FDA4AF",fontSize:11,fontWeight:"800"}
 });
