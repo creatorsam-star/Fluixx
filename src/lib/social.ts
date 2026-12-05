@@ -111,3 +111,21 @@ export async function listMyBlockedUsers(): Promise<string[]> {
   if (error) throw error;
   return (data ?? []).map(row => row.blocked_id);
 }
+
+export type ConnectionProfile = { id: string; username: string; display_name: string };
+
+export async function listConnections(kind: "followers" | "following"): Promise<ConnectionProfile[]> {
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  if (!user) throw new Error("Sign in to view connections.");
+  const query = kind === "following"
+    ? supabase.from("user_follows").select("following_id, profiles!user_follows_following_id_fkey(id, username, display_name)").eq("follower_id", user.id).eq("status", "accepted")
+    : supabase.from("user_follows").select("follower_id, profiles!user_follows_follower_id_fkey(id, username, display_name)").eq("following_id", user.id).eq("status", "accepted");
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(200);
+  if (error) throw error;
+  return (data ?? []).map((row: any) => ({
+    id: kind === "following" ? row.following_id : row.follower_id,
+    username: row.profiles?.username ?? "unknown",
+    display_name: row.profiles?.display_name ?? "FLUIXX user",
+  }));
+}
