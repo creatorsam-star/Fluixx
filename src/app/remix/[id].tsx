@@ -77,6 +77,7 @@ export default function RemixRecordingScreen() {
       let publishUri = result.uri;
       let publishName = isStitch ? "fluixx-stitch.mp4" : "fluixx-duet-response.mp4";
       if (isStitch) {
+        if (!sourceUrl) throw new Error("The original video is not available.");
         if (!FileSystem.cacheDirectory) throw new Error("Local cache storage is unavailable.");
         const sourcePath = FileSystem.cacheDirectory + `fluixx-stitch-source-${Date.now()}.mp4`;
         const sourceDownload = await FileSystem.downloadAsync(sourceUrl, sourcePath);
