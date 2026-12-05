@@ -5,6 +5,7 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { useLocalSearchParams, router } from "expo-router";
 import * as FileSystem from "expo-file-system/legacy";
 import { MediaToolkit } from "react-native-media-toolkit";
+import MediaEngine from "@projectyoked/expo-media-engine";
 import { createMyMediaUrl, uploadUserMedia } from "../../lib/media";
 import { publishPost } from "../../lib/content";
 import { supabase } from "../../lib/supabase";
@@ -107,6 +108,49 @@ export default function RemixRecordingScreen() {
       if (!publishResponse.ok) throw new Error("The final video could not be read.");
       const publishBlob = await publishResponse.blob();
       if (publishBlob.size > 25 * 1024 * 1024) throw new Error("The final stitched video is larger than FLUIXX's 25 MB limit. Record a shorter response.");
+      if (!isStitch) {
+        if (!sourceUrl) throw new Error("The original video is not available.");
+        if (!FileSystem.cacheDirectory) throw new Error("Local cache storage is unavailable.");
+        if (!MediaEngine.isAvailable()) throw new Error("The native video compositor is unavailable. Install a FLUIXX development build to render duets.");
+        const sourcePath = FileSystem.cacheDirectory + `fluixx-duet-source-${Date.now()}.mp4`;
+        const sourceDownload = await FileSystem.downloadAsync(sourceUrl, sourcePath);
+        const [sourceMeta, responseMeta] = await Promise.all([
+          MediaToolkit.getMediaMetadata(sourceDownload.uri),
+          MediaToolkit.getMediaMetadata(result.uri),
+        ]);
+        const durationMs = Math.min(sourceMeta.duration, responseMeta.duration, 60000);
+        if (!durationMs) throw new Error("The original or response video has no readable duration.");
+        const paneCrop = (width:number,height:number) => {
+          const targetAspect = 9 / 32;
+          const aspect = width / height;
+          if (aspect > targetAspect) {
+            const cropWidth = targetAspect / aspect;
+            return { cropX:(1-cropWidth)/2, cropY:0, cropWidth, cropHeight:1 };
+          }
+          const cropHeight = aspect / targetAspect;
+          return { cropX:0, cropY:(1-cropHeight)/2, cropWidth:1, cropHeight };
+        };
+        const sourceCrop = paneCrop(sourceMeta.width, sourceMeta.height);
+        const responseCrop = paneCrop(responseMeta.width, responseMeta.height);
+        const [leftPane, rightPane] = await Promise.all([
+          MediaToolkit.processVideo(sourceDownload.uri, { startTime:0, endTime:durationMs, ...sourceCrop }),
+          MediaToolkit.processVideo(result.uri, { startTime:0, endTime:durationMs, ...responseCrop }),
+        ]);
+        const duetOutput = FileSystem.cacheDirectory + `fluixx-duet-final-${Date.now()}.mp4`;
+        await MediaEngine.composeCompositeVideo({
+          outputUri: duetOutput,
+          width: 1080,
+          height: 1920,
+          frameRate: 30,
+          quality: "medium",
+          tracks: [
+            { type:"video", clips:[{ uri:leftPane.uri, startTime:0, duration:durationMs/1000, x:0.25, y:0.5, scale:1, resizeMode:"cover", volume:0.5 }] },
+            { type:"video", clips:[{ uri:rightPane.uri, startTime:0, duration:durationMs/1000, x:0.75, y:0.5, scale:1, resizeMode:"cover", volume:0.5 }] },
+          ],
+        });
+        publishUri = duetOutput;
+        publishName = "fluixx-duet.mp4";
+      }
       const uploaded = await uploadUserMedia({
         uri: publishUri,
         mimeType: "video/mp4",
@@ -160,7 +204,7 @@ export default function RemixRecordingScreen() {
       </View>
       <TextInput value={caption} onChangeText={setCaption} style={styles.input} placeholder="Add a caption" placeholderTextColor="#7C8499" maxLength={2200} />
       {saving && <View style={styles.saving}><ActivityIndicator color="#C4B5FD" /><Text style={styles.muted}>Uploading and publishing…</Text></View>}
-      <Text style={styles.note}>{isStitch ? "Stitch export: first five seconds of the original, followed by your recorded response. Both clips are compressed to 720px and concatenated locally; source and response must have matching orientation." : "Duet recording is linked to the original creator. The final split-screen video composition and mixed original soundtrack are still not available."}</Text>
+      <Text style={styles.note}>{isStitch ? "Stitch export: first five seconds of the original, followed by your recorded response. Both clips are compressed to 720px and concatenated locally; source and response must have matching orientation." : "Duet export: your camera and the original are cropped into side-by-side vertical panes and rendered into one 1080×1920 video. Their audio tracks are mixed at 50% each."}</Text>
     </View>
   );
 }
