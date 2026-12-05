@@ -67,7 +67,7 @@ export default function ChatScreen() {
     } catch (error) {
       Alert.alert("Chat unavailable", error instanceof Error ? error.message : "Please try again.");
     } finally { setLoading(false); }
-  }, [id]);
+  }, [id, e2eeListener]);
 
   useEffect(() => {
     void load();
@@ -152,8 +152,10 @@ export default function ChatScreen() {
     Alert.alert("Delete message?", "This removes the message text for everyone in this conversation.", [
       { text: "Cancel", style: "cancel" },
       { text: "Delete", style: "destructive", onPress: () => {
-        const deletion = e2eeActive && peerRelayId
-          ? deleteE2EEText(id!, peerRelayId, item.id)
+        const deletion = isE2EEConfigured
+          ? (e2eeActive && peerRelayId
+              ? deleteE2EEText(id!, peerRelayId, item.id)
+              : Promise.reject(new Error("Encrypted messaging is not ready. No plaintext fallback is allowed.")))
           : deleteTextMessage(item.id);
         void deletion.then(load).catch(error => Alert.alert("Could not delete", error instanceof Error ? error.message : "Please try again."));
       }},
@@ -161,7 +163,7 @@ export default function ChatScreen() {
   }
 
   function showMessageActions(item: ChatMessage) {
-    if (item.sender_id !== myId || item.message_type !== "text" || item.deleted_at) return;
+    if (item.sender_id !== (e2eeActive ? myRelayId : myId) || item.message_type !== "text" || item.deleted_at) return;
     const canEdit = Date.now() - new Date(item.created_at).getTime() <= 15 * 60 * 1000;
     Alert.alert("Message options", "Choose an action.", [
       ...(canEdit ? [{ text: "Edit", onPress: () => beginEdit(item) }] : []),
