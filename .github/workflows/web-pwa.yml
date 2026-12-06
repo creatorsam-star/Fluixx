@@ -72,7 +72,25 @@ jobs:
                 var detail=document.getElementById('fluixx-boot-detail');
                 function fail(label,error){msg.textContent=label;detail.textContent=String(error||'Unknown startup error').slice(0,500);}
                 window.addEventListener('error',function(e){if(e.target&&e.target.tagName==='SCRIPT')fail('FLUIXX could not load a required file',e.target.src);else fail('FLUIXX encountered a startup error',e.message);},true);
-                window.addEventListener('unhandledrejection',function(e){fail('FLUIXX startup failed',e.reason&&e.reason.message||e.reason);});
+                window.addEventListener('unhandledrejection',function(e){fail('FLUIXX startup failed',e.reason&&e.reason.stack||e.reason&&e.reason.message||e.reason);});
+                // React Native routes fatal startup exceptions through ErrorUtils,
+                // so also expose that handler instead of leaving a silent spinner.
+                var hookTries=0;
+                var hookTimer=setInterval(function(){
+                  var eu=window.ErrorUtils;
+                  if(eu&&typeof eu.getGlobalHandler==='function'&&typeof eu.setGlobalHandler==='function'){
+                    var original=eu.getGlobalHandler();
+                    if(original&&!original.__fluixxWrapped){
+                      var wrapped=function(error,isFatal){
+                        fail(isFatal?'FLUIXX crashed during startup':'FLUIXX reported an application error',error&&error.stack||error&&error.message||error);
+                        if(typeof original==='function') return original(error,isFatal);
+                      };
+                      wrapped.__fluixxWrapped=true;
+                      eu.setGlobalHandler(wrapped);
+                    }
+                    clearInterval(hookTimer);
+                  } else if(++hookTries>100) clearInterval(hookTimer);
+                },50);
                 var tries=0;
                 var timer=setInterval(function(){
                   var root=document.getElementById('root');
