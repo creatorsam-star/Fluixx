@@ -28,9 +28,19 @@
     },
     "production": {
       "extends": "preview",
-      "distribution": "internal",
+      "distribution": "store",
       "android": {
-        "buildType": "apk"
+        "buildType": "app-bundle"
+      },
+      "ios": {
+        "simulator": false
+      }
+    },
+    "ios-device": {
+      "extends": "preview",
+      "distribution": "internal",
+      "ios": {
+        "simulator": false
       }
     }
   }
