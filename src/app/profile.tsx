@@ -125,6 +125,13 @@ export default function ProfileScreen() {
 
   if (!userId) return (
     <View style={s.screen}>
+      <View style={s.pageHeader}>
+        <Text style={s.pageHeaderTitle}>Profile</Text>
+        <View style={s.pageHeaderActions}>
+          <Pressable style={s.headerAction} onPress={() => router.push("/activity-centre")}><Text style={s.headerActionText}>Activity</Text></Pressable>
+          <Pressable style={s.headerAction} onPress={() => router.push("/settings-privacy")}><Text style={s.headerActionText}>☰</Text></Pressable>
+        </View>
+      </View>
       <View style={s.avatar}><Text style={s.initial}>F</Text></View>
       <Text style={s.title}>Your FLUIXX profile</Text>
       <Text style={s.copy}>Sign in or create an account to reserve your username and connect with people.</Text>
@@ -134,6 +141,13 @@ export default function ProfileScreen() {
 
   return (
     <View style={s.screen}>
+      <View style={s.pageHeader}>
+        <Text style={s.pageHeaderTitle}>Profile</Text>
+        <View style={s.pageHeaderActions}>
+          <Pressable style={s.headerAction} onPress={() => router.push("/activity-centre")}><Text style={s.headerActionText}>Activity</Text></Pressable>
+          <Pressable style={s.headerAction} onPress={() => router.push("/settings-privacy")}><Text style={s.headerActionText}>☰</Text></Pressable>
+        </View>
+      </View>
       <View style={s.avatar}><Text style={s.initial}>{(displayName || username || "F").slice(0,1).toUpperCase()}</Text></View>
       <Text style={s.title}>{hasProfile ? "Edit your profile" : "Finish your profile"}</Text>
       <Text style={s.email}>{email}</Text>
@@ -161,6 +175,11 @@ export default function ProfileScreen() {
 
 const s=StyleSheet.create({
   center:{flex:1,backgroundColor:"#080B14",alignItems:"center",justifyContent:"center",gap:12},
+  pageHeader:{width:"100%",flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:22},
+  pageHeaderTitle:{color:"#FFFFFF",fontSize:22,fontWeight:"900"},
+  pageHeaderActions:{flexDirection:"row",gap:8},
+  headerAction:{backgroundColor:"#17142A",borderColor:"#49377C",borderWidth:1,borderRadius:10,paddingHorizontal:13,paddingVertical:9},
+  headerActionText:{color:"#D6CCFF",fontSize:11,fontWeight:"800"},
   screen:{flex:1,backgroundColor:"#080B14",alignItems:"center",padding:22,paddingTop:36},
   avatar:{width:82,height:82,borderRadius:41,backgroundColor:"#6D4AFF",alignItems:"center",justifyContent:"center",marginBottom:12},
   initial:{color:"white",fontSize:34,fontWeight:"900"},
