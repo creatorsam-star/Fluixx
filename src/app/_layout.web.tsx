@@ -1,10 +1,10 @@
-import { Stack } from "expo-router";
+import { Slot } from "expo-router";
 
 /**
- * Keep the browser navigation tree deliberately small and predictable.
- * Native tab navigation and native startup providers are not required for
- * the first web screen; individual routes can be added as users navigate.
+ * Browser root: render the active route directly.
+ * Stack/Tabs can pull native navigation primitives into the web runtime;
+ * Slot avoids mounting a native navigator on React Native Web.
  */
 export default function WebRootLayout() {
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return <Slot />;
 }
