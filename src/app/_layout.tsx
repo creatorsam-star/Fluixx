@@ -100,6 +100,12 @@ export default function RootLayout() {
         <Tabs.Screen name="create" options={{ title: "Create" }} />
         <Tabs.Screen name="inbox" options={{ title: "Inbox" }} />
         <Tabs.Screen name="profile" options={{ title: "Profile" }} />
+        <Tabs.Screen name="saved" options={{ href: null }} />
+        <Tabs.Screen name="close-friends" options={{ href: null }} />
+        <Tabs.Screen name="e2ee-devices" options={{ href: null }} />
+        <Tabs.Screen name="settings-privacy" options={{ href: null }} />
+        <Tabs.Screen name="activity-centre" options={{ href: null }} />
+        <Tabs.Screen name="chat" options={{ href: null }} />
         <Tabs.Screen name="auth" options={{ href: null }} />
         <Tabs.Screen name="auth-callback" options={{ href: null }} />
         <Tabs.Screen name="connections" options={{ href: null }} />
