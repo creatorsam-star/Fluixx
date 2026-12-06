@@ -12,7 +12,7 @@ export default function AuthScreen() {
   const [busy, setBusy] = useState(false);
 
   async function submit() {
-    if (!email.trim() || !/^\\S+@\\S+\\.\\S+$/.test(email.trim()) || password.length < 8) {
+    if (!email.trim() || !/^\S+@\S+\.\S+$/.test(email.trim()) || password.length < 8) {
       Alert.alert("Check your details", "Enter a valid email and a password with at least 8 characters.");
       return;
     }
@@ -43,7 +43,7 @@ export default function AuthScreen() {
   }
 
   async function resetPassword() {
-    if (!/^\\S+@\\S+\\.\\S+$/.test(email.trim())) {
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
       Alert.alert("Enter your email", "Type your account email above first.");
       return;
     }
