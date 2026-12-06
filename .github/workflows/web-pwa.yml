@@ -1,0 +1,56 @@
+name: FLUIXX Web and PWA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/web-pwa.yml"
+      - "public/**"
+      - "src/app/**"
+      - "src/lib/**"
+      - "app.json"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fluixx-web-pwa
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Export and verify web app
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: TypeScript check
+        run: npm run typecheck
+      - name: Export web app
+        run: npx expo export --platform web --output-dir dist-web
+      - name: Verify PWA files were exported
+        run: |
+          test -f dist-web/manifest.json
+          test -f dist-web/sw.js
+          test -f dist-web/register-sw.js
+          test -f dist-web/fluixx-icon.svg
+          grep -q 'rel="manifest"' dist-web/index.html
+      - name: Upload web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: fluixx-web-pwa
+          path: dist-web/
+          if-no-files-found: error
+          retention-days: 7
