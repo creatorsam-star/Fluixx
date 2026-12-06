@@ -15,7 +15,7 @@ export default function Root({ children }: { children: ReactNode }) {
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <link rel="manifest" href="./manifest.json" />
         <link rel="icon" type="image/svg+xml" href="./fluixx-icon.svg" />
-        <link rel="apple-touch-icon" href="/fluixx-icon.svg" />
+        <link rel="apple-touch-icon" href="./fluixx-icon.svg" />
         <ScrollViewStyleReset />
       </head>
       <body style={{ backgroundColor: "#080B14" }}>
