@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Image, Modal, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
+import { supabase } from "../lib/supabase";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { addPostComment, listPostComments, loadFeed, loadStories, recordStoryView, recordFeedEvent, togglePostLike, toggleSavedPost, listSavedPostIds, type FeedPost, type StoryItem } from "../lib/content";
 
@@ -59,6 +60,15 @@ export default function HomeScreen() {
   const refresh = useCallback(async (pull = false) => {
     pull ? setRefreshing(true) : setLoading(true);
     try {
+      // The root auth gate restores the session on launch. Check it here too
+      // so the first Home render never calls feed APIs before restoration ends.
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !session) {
+        setPosts([]);
+        setStories([]);
+        setSavedPostIds([]);
+        return;
+      }
       const [feedRows, storyRows, savedIds] = await Promise.all([loadFeed(30, feedMode), loadStories(), listSavedPostIds()]);
       setPosts(feedRows);
       setStories(storyRows);
