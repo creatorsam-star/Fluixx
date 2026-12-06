@@ -1,0 +1,61 @@
+name: FLUIXX All Platforms
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/build-all.yml
+      - eas.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fluixx-all-platforms
+  cancel-in-progress: false
+
+jobs:
+  native-builds:
+    name: Android APK and iOS Simulator
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Install EAS CLI
+        run: npm install --global eas-cli
+      - name: Verify Expo configuration
+        run: npx expo config --type public
+      - name: Build Android and iOS simulator apps on Expo
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: eas build --platform all --profile preview --non-interactive
+
+  web-build:
+    name: Export web app
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Export web app
+        run: npx expo export --platform web --output-dir dist-web
+      - name: Upload web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: fluixx-web-build
+          path: dist-web/
+          if-no-files-found: error
+          retention-days: 7
