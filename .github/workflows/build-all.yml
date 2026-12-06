@@ -8,6 +8,7 @@ on:
     paths:
       - .github/workflows/build-all.yml
       - eas.json
+      - src/lib/e2ee.web.ts
 
 permissions:
   contents: read
