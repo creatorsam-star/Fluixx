@@ -58,6 +58,30 @@ jobs:
             '<link rel="apple-touch-icon" href="/fluixx-icon.svg">'
           ].join("");
           if (!html.includes('rel="manifest"')) html = html.replace("</head>", head + "</head>");
+          const diagnostics = `
+            <style>
+              html,body,#root{min-height:100%;background:#080B14!important;color:#F4F5FA}
+              #fluixx-boot-status{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;background:#080B14;color:#F4F5FA;font:14px system-ui;padding:24px;text-align:center}
+              #fluixx-boot-detail{max-width:90vw;color:#FCA5A5;font-size:12px;overflow-wrap:anywhere}
+            </style>
+            <div id="fluixx-boot-status"><strong style="font-size:26px;letter-spacing:4px">FLUIXX</strong><span id="fluixx-boot-message">Starting FLUIXX…</span><span id="fluixx-boot-detail"></span></div>
+            <script>
+              (function(){
+                var box=document.getElementById('fluixx-boot-status');
+                var msg=document.getElementById('fluixx-boot-message');
+                var detail=document.getElementById('fluixx-boot-detail');
+                function fail(label,error){msg.textContent=label;detail.textContent=String(error||'Unknown startup error').slice(0,500);}
+                window.addEventListener('error',function(e){if(e.target&&e.target.tagName==='SCRIPT')fail('FLUIXX could not load a required file',e.target.src);else fail('FLUIXX encountered a startup error',e.message);},true);
+                window.addEventListener('unhandledrejection',function(e){fail('FLUIXX startup failed',e.reason&&e.reason.message||e.reason);});
+                var tries=0;
+                var timer=setInterval(function(){
+                  var root=document.getElementById('root');
+                  if(root&&root.children.length){box.style.display='none';clearInterval(timer);}
+                  else if(++tries>40){fail('FLUIXX is taking too long to start','Reload the page. If this message remains, send us a screenshot.');clearInterval(timer);}
+                },250);
+              })();
+            </script>`;
+          if (!html.includes('id="fluixx-boot-status"')) html = html.replace("</body>", diagnostics + "</body>");
           if (!html.includes("/register-sw.js")) html = html.replace("</body>", '<script src="./register-sw.js" defer></script></body>');
           fs.writeFileSync(path, html);
           NODE
