@@ -3,7 +3,7 @@ import { router } from "expo-router";
 
 const groups = [
   { title:"YOUR ACCOUNT", items:[
-    ["Edit profile","Update your name, username and bio.","/profile","✎"],
+    ["Edit profile","Update your name, username and bio.","/edit-profile","✎"],
     ["Account & privacy","Download your data or manage account deletion.","/account-privacy","⌑"],
     ["Notifications","Choose and review your FLUIXX activity.","/notifications","♧"],
   ]},
