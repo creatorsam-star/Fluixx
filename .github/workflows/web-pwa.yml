@@ -39,6 +39,8 @@ jobs:
         run: npm run typecheck
       - name: Export web app
         run: npx expo export --platform web --output-dir dist-web
+      - name: Copy PWA public assets into web export
+        run: cp -R public/. dist-web/
       - name: Verify PWA files were exported
         run: |
           test -f dist-web/manifest.json
