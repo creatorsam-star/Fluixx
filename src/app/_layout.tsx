@@ -58,7 +58,7 @@ function useAuthLifecycle() {
   useEffect(() => {
     if (status === "checking") return;
     const firstSegment = segments[0];
-    const isAuthRoute = firstSegment === "auth" || firstSegment === "auth-callback";
+    const isAuthRoute = firstSegment === "auth";
     if (status === "signed-out" && !isAuthRoute) {
       router.replace("/auth");
     } else if (status === "signed-in" && isAuthRoute) {
