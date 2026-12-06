@@ -1,4 +1,4 @@
-const CACHE_NAME = "fluixx-static-v1";
+const CACHE_NAME = "fluixx-static-v2";
 const STATIC_ASSETS = [
   new URL("./manifest.json", self.registration.scope).href,
   new URL("./fluixx-icon.svg", self.registration.scope).href
