@@ -41,6 +41,24 @@ jobs:
         run: npx expo export --platform web --output-dir dist-web
       - name: Copy PWA public assets into web export
         run: cp -R public/. dist-web/
+      - name: Ensure PWA metadata and service worker registration exist in HTML
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const path = "dist-web/index.html";
+          let html = fs.readFileSync(path, "utf8");
+          const head = [
+            '<meta name="theme-color" content="#080B14">',
+            '<meta name="apple-mobile-web-app-capable" content="yes">',
+            '<meta name="apple-mobile-web-app-title" content="FLUIXX">',
+            '<link rel="manifest" href="/manifest.json">',
+            '<link rel="icon" type="image/svg+xml" href="/fluixx-icon.svg">',
+            '<link rel="apple-touch-icon" href="/fluixx-icon.svg">'
+          ].join("");
+          if (!html.includes('rel="manifest"')) html = html.replace("</head>", head + "</head>");
+          if (!html.includes("/register-sw.js")) html = html.replace("</body>", '<script src="/register-sw.js" defer></script></body>');
+          fs.writeFileSync(path, html);
+          NODE
       - name: Verify PWA files were exported
         run: |
           test -f dist-web/manifest.json
