@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "FLUIXX",
+  "short_name": "FLUIXX",
+  "description": "Connect. Create. Share. Experience.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#080B14",
+  "theme_color": "#080B14",
+  "icons": [
+    {
+      "src": "/fluixx-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
