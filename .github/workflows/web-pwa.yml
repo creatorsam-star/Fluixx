@@ -17,6 +17,8 @@ on:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: fluixx-web-pwa
@@ -51,12 +53,12 @@ jobs:
             '<meta name="theme-color" content="#080B14">',
             '<meta name="apple-mobile-web-app-capable" content="yes">',
             '<meta name="apple-mobile-web-app-title" content="FLUIXX">',
-            '<link rel="manifest" href="/manifest.json">',
-            '<link rel="icon" type="image/svg+xml" href="/fluixx-icon.svg">',
+            '<link rel="manifest" href="./manifest.json">',
+            '<link rel="icon" type="image/svg+xml" href="./fluixx-icon.svg">',
             '<link rel="apple-touch-icon" href="/fluixx-icon.svg">'
           ].join("");
           if (!html.includes('rel="manifest"')) html = html.replace("</head>", head + "</head>");
-          if (!html.includes("/register-sw.js")) html = html.replace("</body>", '<script src="/register-sw.js" defer></script></body>');
+          if (!html.includes("/register-sw.js")) html = html.replace("</body>", '<script src="./register-sw.js" defer></script></body>');
           fs.writeFileSync(path, html);
           NODE
       - name: Verify PWA files were exported
@@ -66,6 +68,8 @@ jobs:
           test -f dist-web/register-sw.js
           test -f dist-web/fluixx-icon.svg
           grep -q 'rel="manifest"' dist-web/index.html
+      - name: Add GitHub Pages route fallback
+        run: cp dist-web/index.html dist-web/404.html
       - name: Upload web build
         uses: actions/upload-artifact@v4
         with:
@@ -73,3 +77,28 @@ jobs:
           path: dist-web/
           if-no-files-found: error
           retention-days: 7
+
+  deploy:
+    name: Deploy FLUIXX web app to GitHub Pages
+    needs: web
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download web artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: fluixx-web-pwa
+          path: dist-web
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-web
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
