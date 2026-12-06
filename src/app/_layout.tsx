@@ -1,7 +1,7 @@
-import { useEffect } from "react";
-import { Tabs, router } from "expo-router";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Text, View } from "react-native";
+import { Tabs, router, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { Text } from "react-native";
 import * as Notifications from "expo-notifications";
 import * as TaskManager from "expo-task-manager";
 import { registerGlobals } from "@livekit/react-native";
@@ -12,7 +12,7 @@ const E2EE_RELAY_WAKE_TASK = "FLUIXX_E2EE_RELAY_WAKE";
 
 TaskManager.defineTask(E2EE_RELAY_WAKE_TASK, async ({ error }) => {
   if (error) return;
-  try { await pullE2EEAfterWake(); } catch { /* the Relay mailbox remains durable for the next wake or foreground pull */ }
+  try { await pullE2EEAfterWake(); } catch { /* retry on the next wake or foreground pull */ }
 });
 void Notifications.registerTaskAsync(E2EE_RELAY_WAKE_TASK).catch(() => undefined);
 
@@ -26,13 +26,47 @@ Notifications.setNotificationHandler({
 
 const icons: Record<string, string> = { index: "⌂", discover: "⌕", create: "＋", inbox: "▤", profile: "◉" };
 
-function useE2EESessionLifecycle() {
+type AuthStatus = "checking" | "signed-in" | "signed-out";
+
+function useAuthLifecycle() {
+  const [status, setStatus] = useState<AuthStatus>("checking");
+  const segments = useSegments();
+
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(event => {
+    let mounted = true;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!mounted) return;
+      setStatus(session ? "signed-in" : "signed-out");
       if (event === "SIGNED_OUT") void stopE2EE();
     });
-    return () => subscription.unsubscribe();
+
+    // Register the listener before reading storage so sign-in/sign-out events
+    // cannot be missed while the persisted session is being restored.
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (!mounted) return;
+      setStatus(!error && data.session ? "signed-in" : "signed-out");
+    }).catch(() => {
+      if (mounted) setStatus("signed-out");
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
   }, []);
+
+  useEffect(() => {
+    if (status === "checking") return;
+    const firstSegment = segments[0];
+    const isAuthRoute = firstSegment === "auth" || firstSegment === "auth-callback";
+    if (status === "signed-out" && !isAuthRoute) {
+      router.replace("/auth");
+    } else if (status === "signed-in" && isAuthRoute) {
+      router.replace("/");
+    }
+  }, [status, segments]);
+
+  return status;
 }
 
 function useNotificationRouting() {
@@ -49,10 +83,11 @@ function useNotificationRouting() {
 }
 
 export default function RootLayout() {
+  const authStatus = useAuthLifecycle();
   useNotificationRouting();
-  useE2EESessionLifecycle();
+
   return (
-    <>
+    <View style={{ flex: 1, backgroundColor: "#080B14" }}>
       <StatusBar style="light" />
       <Tabs screenOptions={({ route }) => ({
         headerShown: false, tabBarActiveTintColor: "#A78BFA", tabBarInactiveTintColor: "#778098",
@@ -80,6 +115,12 @@ export default function RootLayout() {
         <Tabs.Screen name="ai-studio" options={{ href: null }} />
         <Tabs.Screen name="livekit/[type]/[id]" options={{ href: null }} />
       </Tabs>
-    </>
+      {authStatus === "checking" && (
+        <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "#080B14", alignItems: "center", justifyContent: "center" }}>
+          <ActivityIndicator color="#A78BFA" size="large" />
+          <Text style={{ color: "#929CB2", marginTop: 12, fontSize: 12 }}>Restoring your secure session…</Text>
+        </View>
+      )}
+    </View>
   );
 }
