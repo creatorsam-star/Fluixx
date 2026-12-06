@@ -5,14 +5,14 @@ import { router } from "expo-router";
 import { supabase } from "../lib/supabase";
 
 export default function AuthScreen() {
-  const [mode, setMode] = useState<"login" | "signup">("signup");
+  const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function submit() {
-    if (!email.trim() || !/^\S+@\S+\.\S+$/.test(email.trim()) || password.length < 8) {
+    if (!email.trim() || !/^\\S+@\\S+\\.\\S+$/.test(email.trim()) || password.length < 8) {
       Alert.alert("Check your details", "Enter a valid email and a password with at least 8 characters.");
       return;
     }
@@ -25,15 +25,15 @@ export default function AuthScreen() {
           options: { data: { display_name: displayName.trim() }, emailRedirectTo: Linking.createURL("auth-callback") },
         });
         if (error) throw error;
-        if (data.session) router.replace("/profile");
-        else Alert.alert("Verify your email", "We've created your account request. Confirm your email, then return here and sign in to finish your profile.");
+        if (data.session) router.replace("/");
+        else Alert.alert("Verify your email", "We've created your account request. Confirm your email, then return here and sign in.");
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email: email.trim().toLowerCase(),
           password,
         });
         if (error) throw error;
-        router.replace("/profile");
+        router.replace("/");
       }
     } catch (error) {
       Alert.alert("Unable to continue", error instanceof Error ? error.message : "Please try again.");
@@ -43,7 +43,7 @@ export default function AuthScreen() {
   }
 
   async function resetPassword() {
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+    if (!/^\\S+@\\S+\\.\\S+$/.test(email.trim())) {
       Alert.alert("Enter your email", "Type your account email above first.");
       return;
     }
@@ -75,7 +75,6 @@ export default function AuthScreen() {
         <Pressable onPress={() => setMode(mode === "signup" ? "login" : "signup")} style={s.switch}>
           <Text style={s.switchText}>{mode === "signup" ? "Already have an account? Sign in" : "New to FLUIXX? Create an account"}</Text>
         </Pressable>
-        <Pressable onPress={() => router.replace("/")} style={s.preview}><Text style={s.previewText}>Continue to app preview</Text></Pressable>
       </View>
     </KeyboardAvoidingView>
   );
@@ -92,7 +91,5 @@ const s = StyleSheet.create({
   disabled:{opacity:.45},
   buttonText:{color:"#fff",fontWeight:"800",fontSize:14},
   switch:{alignItems:"center",padding:15},
-  switchText:{color:"#C4B5FD",fontSize:12,fontWeight:"600"},
-  preview:{alignItems:"center",padding:9},
-  previewText:{color:"#8994AC",fontSize:11}
+  switchText:{color:"#C4B5FD",fontSize:12,fontWeight:"600"}
 });
