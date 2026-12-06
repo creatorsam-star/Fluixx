@@ -9,12 +9,18 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_OPEN_E2EE_SIGNAL_RELAY_URL": "https://sandbox.relay.open-e2ee.dev/signal/v1/connection/pk_sandbox_7kyu_LCbvKQyiC6gEYOmn2B3HOt9S4tqq5m2Bu3CSiY"
       }
     },
     "preview": {
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_OPEN_E2EE_SIGNAL_RELAY_URL": "https://sandbox.relay.open-e2ee.dev/signal/v1/connection/pk_sandbox_7kyu_LCbvKQyiC6gEYOmn2B3HOt9S4tqq5m2Bu3CSiY"
       }
     }
   }
