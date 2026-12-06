@@ -1,5 +1,8 @@
 const CACHE_NAME = "fluixx-static-v1";
-const STATIC_ASSETS = ["/manifest.json", "/fluixx-icon.svg"];
+const STATIC_ASSETS = [
+  new URL("./manifest.json", self.registration.scope).href,
+  new URL("./fluixx-icon.svg", self.registration.scope).href
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -19,12 +22,8 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const request = event.request;
-  const url = new URL(request.url);
-  // Never cache authenticated pages, API calls, user media, or cross-origin data.
-  if (request.method !== "GET" || url.origin !== self.location.origin) return;
-  if (url.pathname === "/manifest.json" || url.pathname === "/fluixx-icon.svg") {
-    event.respondWith(
-      caches.match(request).then((cached) => cached || fetch(request))
-    );
+  if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
+  if (STATIC_ASSETS.includes(request.url)) {
+    event.respondWith(caches.match(request).then((cached) => cached || fetch(request)));
   }
 });
