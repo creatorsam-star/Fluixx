@@ -104,6 +104,7 @@ export default function RootLayout() {
         <Tabs.Screen name="close-friends" options={{ href: null }} />
         <Tabs.Screen name="e2ee-devices" options={{ href: null }} />
         <Tabs.Screen name="settings-privacy" options={{ href: null }} />
+        <Tabs.Screen name="edit-profile" options={{ href: null }} />
         <Tabs.Screen name="activity-centre" options={{ href: null }} />
         <Tabs.Screen name="chat" options={{ href: null }} />
         <Tabs.Screen name="auth" options={{ href: null }} />
