@@ -11,6 +11,8 @@ on:
       - "src/app/**"
       - "src/lib/**"
       - "app.json"
+      - "app.config.js"
+      - "wrangler.toml"
       - "package.json"
       - "package-lock.json"
       - "tsconfig.json"
