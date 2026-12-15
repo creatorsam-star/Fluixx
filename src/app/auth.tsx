@@ -15,7 +15,7 @@ export default function AuthScreen() {
   const normalizedEmail = email.trim().toLowerCase();
 
   async function submit() {
-    if (!normalizedEmail || !/^\S+@\S+\\.\S+$/.test(normalizedEmail) || password.length < 8) {
+    if (!normalizedEmail || !/^\S+@\S+\.\S+$/.test(normalizedEmail) || password.length < 8) {
       Alert.alert("Check your details", "Enter a valid email and a password with at least 8 characters.");
       return;
     }
@@ -86,7 +86,7 @@ export default function AuthScreen() {
   }
 
   async function resetPassword() {
-    if (!/^\S+@\S+\\.\S+$/.test(normalizedEmail)) {
+    if (!/^\S+@\S+\.\S+$/.test(normalizedEmail)) {
       Alert.alert("Enter your email", "Type your account email above first.");
       return;
     }
