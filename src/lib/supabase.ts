@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient } from "@supabase/supabase-js";
+import { Platform } from "react-native";
 import "react-native-url-polyfill/auto";
 
 // This is the FLUIXX project's public API configuration.
@@ -9,9 +10,12 @@ const publishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "sb_p
 
 export const isSupabaseConfigured = Boolean(url && publishableKey);
 
+// Use the browser's durable storage on web. AsyncStorage remains the native adapter.
+const authStorage = Platform.OS === "web" ? window.localStorage : AsyncStorage;
+
 export const supabase = createClient(url, publishableKey, {
   auth: {
-    storage: AsyncStorage,
+    storage: authStorage,
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
