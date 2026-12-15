@@ -1,76 +1,142 @@
-import { useState } from "react";
-import { ScrollView, StyleSheet, Text, Pressable, View } from "react-native";
+import React, { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
+import { loadFeed, togglePostLike, type FeedPost } from "../lib/content";
+import { supabase } from "../lib/supabase";
 
-/**
- * Lightweight web Home route. The native Home route loads native media and
- * feed modules; keep those out of the browser entry until web equivalents
- * have been verified. This screen proves routing/rendering and offers paths
- * into the existing account and feature routes.
- */
+type FeedMode = "for_you" | "following";
+type MainTab = "home" | "friends" | "create" | "inbox" | "profile";
+
 export default function WebHomeScreen() {
-  const [notice, setNotice] = useState("Your FLUIXX space is ready.");
+  const [posts, setPosts] = useState<FeedPost[]>([]);
+  const [mode, setMode] = useState<FeedMode>("for_you");
+  const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState("");
+  const [activeTab, setActiveTab] = useState<MainTab>("home");
+  const { height } = useWindowDimensions();
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setNotice("");
+    try {
+      const { data: { session }, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      if (!session) { router.replace("/auth"); return; }
+      setPosts(await loadFeed(12, mode));
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Your feed could not load. Pull to refresh.");
+    } finally { setLoading(false); }
+  }, [mode]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  async function like(post: FeedPost) {
+    try {
+      await togglePostLike(post.id, post.likedByMe);
+      setPosts(old => old.map(p => p.id === post.id ? { ...p, likedByMe: !p.likedByMe, likeCount: p.likeCount + (p.likedByMe ? -1 : 1) } : p));
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Could not update like."); }
+  }
+
+  async function share(post: FeedPost) {
+    try {
+      const shareData = { title: "FLUIXX", text: post.caption || "Watch this on FLUIXX", url: post.mediaUrl };
+      if (typeof navigator !== "undefined" && "share" in navigator) await navigator.share(shareData);
+      else if (post.mediaUrl && typeof navigator !== "undefined" && navigator.clipboard) await navigator.clipboard.writeText(post.mediaUrl);
+      setNotice("Ready to share.");
+    } catch { /* user cancelled share */ }
+  }
+
+  function navigate(tab: MainTab) {
+    setActiveTab(tab);
+    if (tab === "friends") router.push("/inbox");
+    if (tab === "create") router.push("/create");
+    if (tab === "inbox") router.push("/inbox");
+    if (tab === "profile") router.push("/profile");
+  }
+
+  const videoHeight = Math.max(480, Math.min(height - 132, 820));
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content}>
-      <View style={s.header}>
-        <View>
-          <Text style={s.brand}>FLUIXX</Text>
-          <Text style={s.tagline}>Connect. Create. Share. Experience.</Text>
-        </View>
-        <Pressable style={s.signIn} onPress={() => router.push("/auth")}>
-          <Text style={s.signInText}>Sign in</Text>
-        </Pressable>
+    <View style={s.app}>
+      <View style={s.topBar}>
+        <Text style={s.brand}>FLUIXX</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.topTabs}>
+          {(["STEM", "Community", "Nearby", "Following", "For You"] as const).map((label) => {
+            const selected = label === "For You" ? mode === "for_you" : label === "Following" ? mode === "following" : false;
+            return <Pressable key={label} onPress={() => {
+              if (label === "For You") setMode("for_you");
+              else if (label === "Following") setMode("following");
+              else setNotice(label + " discovery is coming soon.");
+            }} style={s.topTab}><Text style={[s.topTabText, selected && s.topTabSelected]}>{label}</Text>{selected && <View style={s.tabUnderline}/>}</Pressable>;
+          })}
+        </ScrollView>
+        <Pressable onPress={() => router.push("/discover")} style={s.search}><Text style={s.searchIcon}>⌕</Text></Pressable>
       </View>
-      <View style={s.hero}>
-        <Text style={s.eyebrow}>WELCOME TO FLUIXX</Text>
-        <Text style={s.title}>Your people. Your creativity. Your space.</Text>
-        <Text style={s.copy}>Share moments, discover creators, and connect with your community.</Text>
-        <Pressable style={s.primary} onPress={() => router.push("/auth")}>
-          <Text style={s.primaryText}>Get started</Text>
-        </Pressable>
+
+      <View style={s.feedArea}>
+        {loading ? <View style={s.center}><ActivityIndicator color="#fff" size="large"/><Text style={s.muted}>Loading your feed…</Text></View> :
+          posts.length === 0 ? <View style={s.center}><Text style={s.emptyTitle}>Your feed starts here</Text><Text style={s.muted}>{notice || "Follow creators or share the first video with your community."}</Text><Pressable style={s.primary} onPress={() => router.push("/create")}><Text style={s.primaryText}>Create your first post</Text></Pressable><Pressable onPress={() => router.push("/discover")}><Text style={s.link}>Discover creators</Text></Pressable></View> :
+          <ScrollView pagingEnabled showsVerticalScrollIndicator={false} contentContainerStyle={s.feedList}>
+            {posts.map(post => <View key={post.id} style={[s.post, {height: videoHeight}]}>
+              {post.media_type === "video" && post.mediaUrl
+                ? React.createElement("video", { src: post.mediaUrl, controls: true, playsInline: true, loop: true, preload: "metadata", style: { position: "absolute", width: "100%", height: "100%", objectFit: "cover", backgroundColor: "#080808" } })
+                : post.mediaUrl ? <Image source={{uri:post.mediaUrl}} resizeMode="cover" style={StyleSheet.absoluteFillObject}/> : <View style={[StyleSheet.absoluteFillObject,s.mediaFallback]}><Text style={s.muted}>Media unavailable</Text></View>}
+              <View pointerEvents="none" style={s.shade}/>
+              <View style={s.postText}>
+                <Text style={s.creator}>@{post.author?.username || "fluixx_creator"}</Text>
+                {!!post.caption && <Text numberOfLines={3} style={s.caption}>{post.caption}</Text>}
+                <Text style={s.sound}>♫ Original sound · FLUIXX</Text>
+              </View>
+              <View style={s.actions}>
+                <Pressable onPress={() => router.push("/profile")} style={s.avatar}><Text style={s.avatarText}>{(post.author?.username || "F").slice(0,1).toUpperCase()}</Text><Text style={s.plus}>＋</Text></Pressable>
+                <Pressable onPress={() => void like(post)} style={s.action}><Text style={[s.actionIcon,post.likedByMe&&s.liked]}>♥</Text><Text style={s.actionCount}>{post.likeCount}</Text></Pressable>
+                <Pressable onPress={() => setNotice("Comments for this post: " + post.commentCount)} style={s.action}><Text style={s.actionIcon}>●</Text><Text style={s.actionCount}>{post.commentCount}</Text></Pressable>
+                <Pressable onPress={() => void share(post)} style={s.action}><Text style={s.actionIcon}>➦</Text><Text style={s.actionCount}>Share</Text></Pressable>
+                <Pressable onPress={() => router.push("/create")} style={s.action}><Text style={s.actionIcon}>＋</Text><Text style={s.actionCount}>Create</Text></Pressable>
+              </View>
+            </View>)}
+          </ScrollView>}
       </View>
-      <Text style={s.section}>Explore FLUIXX</Text>
-      <View style={s.grid}>
-        {[
-          ["Discover", "Find creators and new ideas.", "/discover"],
-          ["Create", "Share photos, videos and moments.", "/create"],
-          ["Inbox", "Keep up with your conversations.", "/inbox"],
-          ["Profile", "Set up your creator identity.", "/profile"],
-        ].map(([title, description, path]) => (
-          <Pressable key={title} style={s.card} onPress={() => router.push(path as never)}>
-            <Text style={s.cardTitle}>{title}</Text>
-            <Text style={s.cardCopy}>{description}</Text>
-            <Text style={s.open}>Open →</Text>
+      {!!notice && <Pressable onPress={() => setNotice("")} style={s.notice}><Text style={s.noticeText}>{notice}  ×</Text></Pressable>}
+      <View style={s.bottom}>
+        {([
+          ["home","⌂","Home"],["friends","♧","Friends"],["create","＋",""],["inbox","✉","Inbox"],["profile","○","Profile"]
+        ] as [MainTab,string,string][]).map(([tab,icon,label]) =>
+          <Pressable key={tab} onPress={() => navigate(tab)} style={s.navItem}>
+            <Text style={[s.navIcon,activeTab===tab&&s.navActive,tab==="create"&&s.createIcon]}>{icon}</Text>
+            {!!label && <Text style={[s.navLabel,activeTab===tab&&s.navActive]}>{label}</Text>}
           </Pressable>
-        ))}
+        )}
       </View>
-      <Text style={s.notice}>{notice}</Text>
-      <Pressable onPress={() => setNotice("FLUIXX web is running. Sign in to continue.")}>
-        <Text style={s.help}>Check app status</Text>
-      </Pressable>
-    </ScrollView>
+    </View>
   );
 }
+
 const s = StyleSheet.create({
-  screen:{flex:1,backgroundColor:"#080B14"},
-  content:{padding:20,paddingTop:30,paddingBottom:50,maxWidth:900,width:"100%",alignSelf:"center"},
-  header:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:35},
-  brand:{color:"#FFFFFF",fontSize:29,fontWeight:"900",letterSpacing:4},
-  tagline:{color:"#929CB2",fontSize:11,marginTop:4},
-  signIn:{borderWidth:1,borderColor:"#8066E8",borderRadius:12,paddingVertical:10,paddingHorizontal:17},
-  signInText:{color:"#D7CCFF",fontWeight:"800"},
-  hero:{backgroundColor:"#141A2B",borderColor:"#30274F",borderWidth:1,borderRadius:24,padding:24,marginBottom:28},
-  eyebrow:{color:"#B9A8FF",fontSize:11,fontWeight:"900",letterSpacing:2,marginBottom:14},
-  title:{color:"#FFFFFF",fontSize:32,fontWeight:"900",lineHeight:39,maxWidth:600},
-  copy:{color:"#AAB3C7",fontSize:14,lineHeight:22,marginTop:12,maxWidth:540},
-  primary:{backgroundColor:"#704EFF",borderRadius:13,paddingVertical:14,paddingHorizontal:20,alignSelf:"flex-start",marginTop:22},
-  primaryText:{color:"#FFFFFF",fontWeight:"900"},
-  section:{color:"#FFFFFF",fontSize:19,fontWeight:"900",marginBottom:14},
-  grid:{flexDirection:"row",flexWrap:"wrap",gap:12},
-  card:{backgroundColor:"#111827",borderColor:"#252E43",borderWidth:1,borderRadius:16,padding:17,minWidth:145,flexGrow:1,flexBasis:"40%"},
-  cardTitle:{color:"#FFFFFF",fontWeight:"900",fontSize:16},
-  cardCopy:{color:"#9AA4BA",fontSize:12,lineHeight:18,marginTop:8},
-  open:{color:"#B9A8FF",fontSize:12,fontWeight:"800",marginTop:16},
-  notice:{color:"#929CB2",fontSize:12,marginTop:25},
-  help:{color:"#B9A8FF",fontSize:12,fontWeight:"800",marginTop:8}
+ app:{flex:1,backgroundColor:"#000",alignItems:"center"},
+ topBar:{height:58,width:"100%",maxWidth:680,flexDirection:"row",alignItems:"center",paddingHorizontal:12,backgroundColor:"#050505",zIndex:2},
+ brand:{color:"#fff",fontWeight:"900",letterSpacing:1.5,fontSize:17,marginRight:14},
+ topTabs:{alignItems:"center",gap:17,flexGrow:1},
+ topTab:{height:48,justifyContent:"center",alignItems:"center"},
+ topTabText:{color:"#aaa",fontSize:12,fontWeight:"700"},
+ topTabSelected:{color:"#fff",fontWeight:"900"},
+ tabUnderline:{height:2,width:24,backgroundColor:"#fff",position:"absolute",bottom:4,borderRadius:2},
+ search:{padding:8},searchIcon:{color:"#fff",fontSize:27},
+ feedArea:{flex:1,width:"100%",maxWidth:680,alignItems:"center",justifyContent:"center"},
+ feedList:{width:"100%",alignItems:"center"},
+ post:{width:"100%",maxWidth:480,backgroundColor:"#111",overflow:"hidden",justifyContent:"flex-end"},
+ shade:{...StyleSheet.absoluteFillObject,backgroundColor:"rgba(0,0,0,0.12)"},
+ postText:{position:"absolute",left:15,right:82,bottom:22},
+ creator:{color:"#fff",fontWeight:"900",fontSize:15,marginBottom:8,textShadowColor:"#000",textShadowRadius:4},
+ caption:{color:"#fff",fontSize:13,lineHeight:19,textShadowColor:"#000",textShadowRadius:4},
+ sound:{color:"#fff",fontSize:11,marginTop:9,textShadowColor:"#000",textShadowRadius:4},
+ actions:{position:"absolute",right:10,bottom:28,alignItems:"center",gap:17},
+ avatar:{width:43,height:43,borderRadius:24,backgroundColor:"#6D4AFF",alignItems:"center",justifyContent:"center",borderWidth:2,borderColor:"#fff"},
+ avatarText:{color:"#fff",fontWeight:"900",fontSize:17},plus:{position:"absolute",bottom:-9,color:"#fff",backgroundColor:"#F43F5E",fontSize:13,width:17,height:17,textAlign:"center",borderRadius:9,overflow:"hidden"},
+ action:{alignItems:"center",minWidth:40},actionIcon:{color:"#fff",fontSize:29,fontWeight:"900",textShadowColor:"#000",textShadowRadius:4},liked:{color:"#ff315b"},actionCount:{color:"#fff",fontSize:10,fontWeight:"800",marginTop:2,textShadowColor:"#000",textShadowRadius:4},
+ bottom:{height:65,width:"100%",maxWidth:680,backgroundColor:"#050505",borderTopWidth:StyleSheet.hairlineWidth,borderTopColor:"#303030",flexDirection:"row",alignItems:"center",justifyContent:"space-around",paddingBottom:5},
+ navItem:{flex:1,alignItems:"center",justifyContent:"center",gap:2},navIcon:{fontSize:23,color:"#9b9b9b",fontWeight:"700"},navLabel:{fontSize:10,color:"#9b9b9b"},navActive:{color:"#fff"},
+ createIcon:{color:"#fff",fontSize:30,backgroundColor:"#6D4AFF",width:38,height:30,textAlign:"center",borderRadius:8,overflow:"hidden"},
+ center:{alignItems:"center",justifyContent:"center",padding:30,gap:13},emptyTitle:{color:"#fff",fontSize:22,fontWeight:"900"},muted:{color:"#a0a0a0",fontSize:13,textAlign:"center",lineHeight:20},primary:{backgroundColor:"#6D4AFF",borderRadius:12,paddingHorizontal:18,paddingVertical:12,marginTop:10},primaryText:{color:"#fff",fontWeight:"900"},link:{color:"#c4b5fd",fontWeight:"800",marginTop:12},
+ mediaFallback:{backgroundColor:"#191919",alignItems:"center",justifyContent:"center"},
+ notice:{position:"absolute",bottom:75,left:12,right:12,backgroundColor:"#242424",padding:12,borderRadius:12,zIndex:5},noticeText:{color:"#fff",fontSize:12}
 });
