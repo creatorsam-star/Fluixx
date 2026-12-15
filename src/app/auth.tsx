@@ -40,7 +40,7 @@ export default function AuthScreen() {
         } else {
           setVerificationPending(true);
           setVerificationCode("");
-          setMessage("Your account request was received. Check your email for the 6-digit code.");
+          setMessage("Your account request was received. Check your email for the 8-digit code.");
         }
       } else {
         const { error } = await supabase.auth.signInWithPassword({
@@ -60,8 +60,8 @@ export default function AuthScreen() {
   async function verifySignupCode() {
     setMessage("");
     const code = verificationCode.trim();
-    if (!/^\d{6}$/.test(code)) {
-      setMessage("Enter the 6-digit verification code sent to your email.");
+    if (!/^\d{8}$/.test(code)) {
+      setMessage("Enter the 8-digit verification code sent to your email.");
       return;
     }
     setBusy(true);
@@ -124,15 +124,15 @@ export default function AuthScreen() {
         <Text style={s.title}>{verificationPending ? "Verify your email" : mode === "signup" ? "Create your account" : "Welcome back"}</Text>
         {verificationPending ? (
           <>
-            <Text style={s.instruction}>We've requested a 6-digit verification code for {normalizedEmail}. Check your Inbox, Spam or Promotions folder.</Text>
+            <Text style={s.instruction}>We've requested a 8-digit verification code for {normalizedEmail}. Check your Inbox, Spam or Promotions folder.</Text>
             <TextInput
               value={verificationCode}
-              onChangeText={(value) => { setVerificationCode(value.replace(/\D/g, "").slice(0, 6)); setMessage(""); }}
-              placeholder="Enter 6-digit code"
+              onChangeText={(value) => { setVerificationCode(value.replace(/\D/g, "").slice(0, 8)); setMessage(""); }}
+              placeholder="Enter 8-digit code"
               placeholderTextColor="#778098"
               style={s.input}
               keyboardType="number-pad"
-              maxLength={6}
+              maxLength={8}
               autoComplete="one-time-code"
             />
             <Pressable onPress={() => void verifySignupCode()} disabled={busy} style={({ pressed }) => [s.button, busy && s.disabled, pressed && !busy && s.pressed]}>
