@@ -1,17 +1,12 @@
-// Keep GitHub Pages on its existing /Fluixx base path, but serve Cloudflare
-// Workers from the domain root.
-const expo = require("./app.json").expo;
-
-module.exports = {
-  expo: {
-    ...expo,
-    experiments: {
-      ...expo.experiments,
-      ...(process.env.FLUIXX_CLOUDFLARE === "1" ? {} : {}),
-    },
-  },
+// Expo merges app.json into the dynamic config passed as "config".
+// Keep /Fluixx for GitHub Pages; Cloudflare Workers serve from the domain root.
+module.exports = ({ config }) => {
+  const experiments = { ...(config.experiments ?? {}) };
+  if (process.env.FLUIXX_CLOUDFLARE === "1") {
+    delete experiments.baseUrl;
+  }
+  return {
+    ...config,
+    experiments,
+  };
 };
-
-if (process.env.FLUIXX_CLOUDFLARE === "1") {
-  delete module.exports.expo.experiments.baseUrl;
-}
