@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Text, View } from "react-native";
 import { Slot, Tabs, router, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -35,21 +35,29 @@ function initializeNativeServices() {
 function useAuthLifecycle() {
   const [status, setStatus] = useState<AuthStatus>("checking");
   const segments = useSegments();
+  const authEventVersion = useRef(0);
   const { supabase } = require("../lib/supabase");
 
   useEffect(() => {
     let mounted = true;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event: string, session: unknown) => {
       if (!mounted) return;
+      authEventVersion.current += 1;
       setStatus(session ? "signed-in" : "signed-out");
       if (event === "SIGNED_OUT") {
         const { stopE2EE } = require("../lib/e2ee");
         void stopE2EE();
       }
     });
+    const versionAtReadStart = authEventVersion.current;
     void supabase.auth.getSession().then(({ data, error }: any) => {
-      if (mounted) setStatus(!error && data.session ? "signed-in" : "signed-out");
-    }).catch(() => { if (mounted) setStatus("signed-out"); });
+      // Do not let a slower initial session read overwrite a newer sign-in event.
+      if (mounted && authEventVersion.current === versionAtReadStart) {
+        setStatus(!error && data.session ? "signed-in" : "signed-out");
+      }
+    }).catch(() => {
+      if (mounted && authEventVersion.current === versionAtReadStart) setStatus("signed-out");
+    });
     return () => { mounted = false; subscription.unsubscribe(); };
   }, []);
 
