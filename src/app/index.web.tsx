@@ -40,8 +40,9 @@ export default function WebHomeScreen() {
   async function share(post: FeedPost) {
     try {
       const shareData = { title: "FLUIXX", text: post.caption || "Watch this on FLUIXX", url: post.mediaUrl };
-      if (typeof navigator !== "undefined" && "share" in navigator) await navigator.share(shareData);
-      else if (post.mediaUrl && typeof navigator !== "undefined" && navigator.clipboard) await navigator.clipboard.writeText(post.mediaUrl);
+      const nav = navigator as Navigator & { share?: (data: ShareData) => Promise<void>; clipboard?: Clipboard };
+      if (typeof nav.share === "function") await nav.share(shareData);
+      else if (post.mediaUrl && nav.clipboard) await nav.clipboard.writeText(post.mediaUrl);
       setNotice("Ready to share.");
     } catch { /* user cancelled share */ }
   }
@@ -79,7 +80,7 @@ export default function WebHomeScreen() {
             {posts.map(post => <View key={post.id} style={[s.post, {height: videoHeight}]}>
               {post.media_type === "video" && post.mediaUrl
                 ? React.createElement("video", { src: post.mediaUrl, controls: true, playsInline: true, loop: true, preload: "metadata", style: { position: "absolute", width: "100%", height: "100%", objectFit: "cover", backgroundColor: "#080808" } })
-                : post.mediaUrl ? <Image source={{uri:post.mediaUrl}} resizeMode="cover" style={StyleSheet.absoluteFillObject}/> : <View style={[StyleSheet.absoluteFillObject,s.mediaFallback]}><Text style={s.muted}>Media unavailable</Text></View>}
+                : post.mediaUrl ? <Image source={{uri:post.mediaUrl}} resizeMode="cover" style={StyleSheet.absoluteFill}/> : <View style={[StyleSheet.absoluteFill,s.mediaFallback]}><Text style={s.muted}>Media unavailable</Text></View>}
               <View pointerEvents="none" style={s.shade}/>
               <View style={s.postText}>
                 <Text style={s.creator}>@{post.author?.username || "fluixx_creator"}</Text>
@@ -124,7 +125,7 @@ const s = StyleSheet.create({
  feedArea:{flex:1,width:"100%",maxWidth:680,alignItems:"center",justifyContent:"center"},
  feedList:{width:"100%",alignItems:"center"},
  post:{width:"100%",maxWidth:480,backgroundColor:"#111",overflow:"hidden",justifyContent:"flex-end"},
- shade:{...StyleSheet.absoluteFillObject,backgroundColor:"rgba(0,0,0,0.12)"},
+ shade:{...StyleSheet.absoluteFill,backgroundColor:"rgba(0,0,0,0.12)"},
  postText:{position:"absolute",left:15,right:82,bottom:22},
  creator:{color:"#fff",fontWeight:"900",fontSize:15,marginBottom:8,textShadowColor:"#000",textShadowRadius:4},
  caption:{color:"#fff",fontSize:13,lineHeight:19,textShadowColor:"#000",textShadowRadius:4},
