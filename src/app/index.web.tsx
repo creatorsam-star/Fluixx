@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
-import { loadFeed, togglePostLike, type FeedPost } from "../lib/content";
+import { loadFeed, togglePostLike, toggleSavedPost, listSavedPostIds, listPostComments, addPostComment, type FeedPost } from "../lib/content";
 import { supabase } from "../lib/supabase";
 
 type FeedMode = "for_you" | "following";
@@ -13,6 +13,11 @@ export default function WebHomeScreen() {
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
   const [activeTab, setActiveTab] = useState<MainTab>("home");
+  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [commentPost, setCommentPost] = useState<FeedPost | null>(null);
+  const [comments, setComments] = useState<any[]>([]);
+  const [commentDraft, setCommentDraft] = useState("");
+  const [commentsBusy, setCommentsBusy] = useState(false);
   const { height } = useWindowDimensions();
 
   const refresh = useCallback(async () => {
@@ -22,7 +27,9 @@ export default function WebHomeScreen() {
       const { data: { session }, error } = await supabase.auth.getSession();
       if (error) throw error;
       if (!session) { router.replace("/auth"); return; }
-      setPosts(await loadFeed(12, mode));
+      const [feedRows, savedRows] = await Promise.all([loadFeed(12, mode), listSavedPostIds()]);
+      setPosts(feedRows);
+      setSavedIds(savedRows);
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "Your feed could not load. Pull to refresh.");
     } finally { setLoading(false); }
@@ -35,6 +42,33 @@ export default function WebHomeScreen() {
       await togglePostLike(post.id, post.likedByMe);
       setPosts(old => old.map(p => p.id === post.id ? { ...p, likedByMe: !p.likedByMe, likeCount: p.likeCount + (p.likedByMe ? -1 : 1) } : p));
     } catch (e) { setNotice(e instanceof Error ? e.message : "Could not update like."); }
+  }
+
+  async function toggleSave(post: FeedPost) {
+    const saved = savedIds.includes(post.id);
+    try {
+      await toggleSavedPost(post.id, saved);
+      setSavedIds(old => saved ? old.filter(id => id !== post.id) : [...old, post.id]);
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Could not save this post."); }
+  }
+
+  async function openComments(post: FeedPost) {
+    setCommentPost(post); setCommentsBusy(true); setCommentDraft("");
+    try { setComments(await listPostComments(post.id)); }
+    catch (e) { setNotice(e instanceof Error ? e.message : "Could not load comments."); }
+    finally { setCommentsBusy(false); }
+  }
+
+  async function sendComment() {
+    if (!commentPost || !commentDraft.trim() || commentsBusy) return;
+    setCommentsBusy(true);
+    try {
+      await addPostComment(commentPost.id, commentDraft);
+      setCommentDraft("");
+      setComments(await listPostComments(commentPost.id));
+      setPosts(old => old.map(p => p.id === commentPost.id ? { ...p, commentCount: p.commentCount + 1 } : p));
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Could not send comment."); }
+    finally { setCommentsBusy(false); }
   }
 
   async function share(post: FeedPost) {
@@ -90,7 +124,8 @@ export default function WebHomeScreen() {
               <View style={s.actions}>
                 <Pressable onPress={() => router.push("/profile")} style={s.avatar}><Text style={s.avatarText}>{(post.author?.username || "F").slice(0,1).toUpperCase()}</Text><Text style={s.plus}>＋</Text></Pressable>
                 <Pressable onPress={() => void like(post)} style={s.action}><Text style={[s.actionIcon,post.likedByMe&&s.liked]}>♥</Text><Text style={s.actionCount}>{post.likeCount}</Text></Pressable>
-                <Pressable onPress={() => setNotice("Comments for this post: " + post.commentCount)} style={s.action}><Text style={s.actionIcon}>●</Text><Text style={s.actionCount}>{post.commentCount}</Text></Pressable>
+                <Pressable onPress={() => void openComments(post)} style={s.action}><Text style={s.actionIcon}>●</Text><Text style={s.actionCount}>{post.commentCount}</Text></Pressable>
+                <Pressable onPress={() => void toggleSave(post)} style={s.action}><Text style={[s.actionIcon, savedIds.includes(post.id) && s.liked]}>▣</Text><Text style={s.actionCount}>{savedIds.includes(post.id) ? "Saved" : "Save"}</Text></Pressable>
                 <Pressable onPress={() => void share(post)} style={s.action}><Text style={s.actionIcon}>➦</Text><Text style={s.actionCount}>Share</Text></Pressable>
                 <Pressable onPress={() => router.push("/create")} style={s.action}><Text style={s.actionIcon}>＋</Text><Text style={s.actionCount}>Create</Text></Pressable>
               </View>
@@ -98,6 +133,7 @@ export default function WebHomeScreen() {
           </ScrollView>}
       </View>
       {!!notice && <Pressable onPress={() => setNotice("")} style={s.notice}><Text style={s.noticeText}>{notice}  ×</Text></Pressable>}
+      {!!commentPost && <View style={s.modalShade}><View style={s.commentPanel}><View style={s.commentHeader}><Text style={s.commentTitle}>Comments · {commentPost.commentCount}</Text><Pressable onPress={() => setCommentPost(null)}><Text style={s.close}>✕</Text></Pressable></View><ScrollView style={s.commentList}>{commentsBusy && comments.length === 0 ? <Text style={s.commentBody}>Loading comments…</Text> : comments.length === 0 ? <Text style={s.commentBody}>Be the first to comment.</Text> : comments.map(row => <View key={row.id} style={s.commentRow}><Text style={s.commentAuthor}>@{row.author?.username || "user"}</Text><Text style={s.commentBody}>{row.body}</Text></View>)}</ScrollView><View style={s.commentComposer}><TextInput value={commentDraft} onChangeText={setCommentDraft} placeholder="Add a comment…" placeholderTextColor="#8b8b8b" style={s.commentInput}/><Pressable disabled={!commentDraft.trim() || commentsBusy} onPress={() => void sendComment()} style={s.sendButton}><Text style={s.sendText}>Send</Text></Pressable></View></View></View>}
       <View style={s.bottom}>
         {([
           ["home","⌂","Home"],["friends","♧","Friends"],["create","＋",""],["inbox","✉","Inbox"],["profile","○","Profile"]
@@ -139,5 +175,6 @@ const s = StyleSheet.create({
  createIcon:{color:"#fff",fontSize:30,backgroundColor:"#6D4AFF",width:38,height:30,textAlign:"center",borderRadius:8,overflow:"hidden"},
  center:{alignItems:"center",justifyContent:"center",padding:30,gap:13},emptyTitle:{color:"#fff",fontSize:22,fontWeight:"900"},muted:{color:"#a0a0a0",fontSize:13,textAlign:"center",lineHeight:20},primary:{backgroundColor:"#6D4AFF",borderRadius:12,paddingHorizontal:18,paddingVertical:12,marginTop:10},primaryText:{color:"#fff",fontWeight:"900"},link:{color:"#c4b5fd",fontWeight:"800",marginTop:12},
  mediaFallback:{backgroundColor:"#191919",alignItems:"center",justifyContent:"center"},
- notice:{position:"absolute",bottom:75,left:12,right:12,backgroundColor:"#242424",padding:12,borderRadius:12,zIndex:5},noticeText:{color:"#fff",fontSize:12}
+ notice:{position:"absolute",bottom:75,left:12,right:12,backgroundColor:"#242424",padding:12,borderRadius:12,zIndex:5},noticeText:{color:"#fff",fontSize:12},
+ modalShade:{...StyleSheet.absoluteFill,backgroundColor:"rgba(0,0,0,0.72)",justifyContent:"flex-end",zIndex:20},commentPanel:{height:"70%",maxHeight:620,backgroundColor:"#10131d",borderTopLeftRadius:20,borderTopRightRadius:20,padding:16},commentHeader:{flexDirection:"row",justifyContent:"space-between",alignItems:"center",paddingBottom:12,borderBottomWidth:1,borderBottomColor:"#303442"},commentTitle:{color:"#fff",fontSize:16,fontWeight:"900"},close:{color:"#fff",fontSize:19,padding:5},commentList:{flex:1,paddingVertical:12},commentRow:{paddingVertical:9,borderBottomWidth:1,borderBottomColor:"#252a38"},commentAuthor:{color:"#c4b5fd",fontWeight:"900",fontSize:12},commentBody:{color:"#fff",fontSize:13,lineHeight:19,marginTop:3},commentComposer:{flexDirection:"row",gap:8,alignItems:"center",paddingTop:10,borderTopWidth:1,borderTopColor:"#303442"},commentInput:{flex:1,backgroundColor:"#202536",borderRadius:12,padding:12,color:"#fff"},sendButton:{backgroundColor:"#704EFF",padding:12,borderRadius:12},sendText:{color:"#fff",fontWeight:"900"}
 });
