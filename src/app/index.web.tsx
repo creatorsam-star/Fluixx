@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { loadFeed, togglePostLike, toggleSavedPost, listSavedPostIds, listPostComments, addPostComment, type FeedPost } from "../lib/content";
 import { supabase } from "../lib/supabase";
