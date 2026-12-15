@@ -27,9 +27,10 @@ export default function WebHomeScreen() {
       const { data: { session }, error } = await supabase.auth.getSession();
       if (error) throw error;
       if (!session) { router.replace("/auth"); return; }
-      const [feedRows, savedRows] = await Promise.all([loadFeed(12, mode), listSavedPostIds()]);
+      const feedRows = await loadFeed(12, mode);
       setPosts(feedRows);
-      setSavedIds(savedRows);
+      // Saved-post lookup is optional: a permissions/schema issue must not block the feed.
+      try { setSavedIds(await listSavedPostIds()); } catch { setSavedIds([]); }
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "Your feed could not load. Pull to refresh.");
     } finally { setLoading(false); }
