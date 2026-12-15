@@ -127,8 +127,24 @@ function NativeRootLayout() {
   );
 }
 
+function WebRootLayout() {
+  const authStatus = useAuthLifecycle();
+  return (
+    <View style={{ flex: 1, backgroundColor: "#080B14" }}>
+      <StatusBar style="light" />
+      <Slot />
+      {authStatus === "checking" && (
+        <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "#080B14", alignItems: "center", justifyContent: "center" }}>
+          <ActivityIndicator color="#A78BFA" size="large" />
+          <Text style={{ color: "#929CB2", marginTop: 12, fontSize: 12 }}>Restoring your secure session…</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
 export default function RootLayout() {
-  // The web entry must never execute native startup code.
-  if (Platform.OS === "web") return <Slot />;
+  // Web gets the auth/session guard but never executes native-only startup code.
+  if (Platform.OS === "web") return <WebRootLayout />;
   return <NativeRootLayout />;
 }
