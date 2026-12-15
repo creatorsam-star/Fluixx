@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Image, View } from "react-native";
+import { Animated, Easing, View } from "react-native";
 import { Slot, router, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { supabase } from "../lib/supabase";
@@ -16,20 +16,39 @@ export default function WebRootLayout() {
 
   useEffect(() => {
     let mounted = true;
+    let resolved = false;
+    const resolveSignedOut = () => {
+      if (mounted && !resolved) {
+        resolved = true;
+        setStatus("signed-out");
+      }
+    };
+    // A stalled browser-storage/network read must never leave an invisible
+    // full-screen layer permanently blocking the sign-in controls.
+    const safetyTimer = setTimeout(resolveSignedOut, 8000);
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!mounted) return;
       authEventVersion.current += 1;
+      resolved = true;
+      clearTimeout(safetyTimer);
       setStatus(session ? "signed-in" : "signed-out");
     });
     const versionAtReadStart = authEventVersion.current;
     void supabase.auth.getSession().then(({ data, error }) => {
       if (mounted && authEventVersion.current === versionAtReadStart) {
+        resolved = true;
+        clearTimeout(safetyTimer);
         setStatus(!error && data.session ? "signed-in" : "signed-out");
       }
     }).catch(() => {
-      if (mounted && authEventVersion.current === versionAtReadStart) setStatus("signed-out");
+      resolveSignedOut();
+      clearTimeout(safetyTimer);
     });
-    return () => { mounted = false; subscription.unsubscribe(); };
+    return () => {
+      mounted = false;
+      clearTimeout(safetyTimer);
+      subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -58,7 +77,6 @@ export default function WebRootLayout() {
     else if (status === "signed-in" && isAuthRoute) router.replace("/");
   }, [status, introDone, segments]);
 
-  // GitHub Pages is served from /Fluixx; Cloudflare Workers is served from /.
   const logoPath = typeof window !== "undefined" && window.location.pathname.startsWith("/Fluixx")
     ? "/Fluixx/assets/fluixx-logo.svg"
     : "/assets/fluixx-logo.svg";
@@ -68,7 +86,7 @@ export default function WebRootLayout() {
       <StatusBar style="light" />
       <Slot />
       {(status === "checking" || !introDone) && (
-        <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "#080B14", alignItems: "center", justifyContent: "center" }}>
+        <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "#080B14", alignItems: "center", justifyContent: "center" }}>
           <Animated.Image
             source={{ uri: logoPath }}
             resizeMode="contain"
