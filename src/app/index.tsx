@@ -1,45 +1,54 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Image, Modal, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Image, Modal, Platform, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { supabase } from "../lib/supabase";
-import { useVideoPlayer, VideoView } from "expo-video";
 import { addPostComment, listPostComments, loadFeed, loadStories, recordStoryView, recordFeedEvent, togglePostLike, toggleSavedPost, listSavedPostIds, type FeedPost, type StoryItem } from "../lib/content";
 
 function VideoClip({ url, style, postId }: { url: string; style: any; postId?: string }) {
-  const player = useVideoPlayer(url, instance => { instance.loop = false; });
+  if (Platform.OS === "web") {
+    return (
+      <View style={[style, { backgroundColor: "#111827", alignItems: "center", justifyContent: "center" }]}>
+        <Text style={{ color: "#AAB2C5", fontSize: 12 }}>Video playback is available in the FLUIXX mobile app.</Text>
+      </View>
+    );
+  }
+  return <NativeVideoClip url={url} style={style} postId={postId} />;
+}
+
+function NativeVideoClip({ url, style, postId }: { url: string; style: any; postId?: string }) {
+  const { useVideoPlayer, VideoView } = require("expo-video");
+  const player = useVideoPlayer(url, (instance: any) => { instance.loop = false; });
   const watchedMs = useRef(0);
   const lastTime = useRef<number | null>(null);
   const lastSent = useRef(0);
   const completed = useRef(false);
-  const trackedPostId = postId;
 
   useEffect(() => {
     player.timeUpdateEventInterval = 1;
-    const timeSub = player.addListener("timeUpdate", event => {
+    const timeSub = player.addListener("timeUpdate", (event: any) => {
       const current = event.currentTime;
       if (player.playing && lastTime.current !== null) {
-        const delta = Math.max(0, Math.min(2, current - lastTime.current));
-        watchedMs.current += delta * 1000;
+        watchedMs.current += Math.max(0, Math.min(2, current - lastTime.current)) * 1000;
       }
       lastTime.current = current;
-      if (trackedPostId && watchedMs.current - lastSent.current >= 5000) {
+      if (postId && watchedMs.current - lastSent.current >= 5000) {
         const batch = Math.floor(watchedMs.current - lastSent.current);
         lastSent.current = watchedMs.current;
-        void recordFeedEvent(trackedPostId, "watch", batch).catch(() => undefined);
+        void recordFeedEvent(postId, "watch", batch).catch(() => undefined);
       }
     });
     const endSub = player.addListener("playToEnd", () => {
       if (completed.current) return;
       completed.current = true;
-      if (trackedPostId) void recordFeedEvent(trackedPostId, "complete").catch(() => undefined);
+      if (postId) void recordFeedEvent(postId, "complete").catch(() => undefined);
     });
     return () => {
       timeSub.remove();
       endSub.remove();
       const remaining = Math.floor(watchedMs.current - lastSent.current);
-      if (trackedPostId && remaining > 0) void recordFeedEvent(trackedPostId, "watch", remaining).catch(() => undefined);
+      if (postId && remaining > 0) void recordFeedEvent(postId, "watch", remaining).catch(() => undefined);
     };
-  }, [player, trackedPostId]);
+  }, [player, postId]);
 
   return <VideoView player={player} style={style} nativeControls contentFit="cover" />;
 }
@@ -69,7 +78,7 @@ export default function HomeScreen() {
         setSavedPostIds([]);
         return;
       }
-      const [feedRows, storyRows, savedIds] = await Promise.all([loadFeed(30, feedMode), loadStories(), listSavedPostIds()]);
+      const [feedRows, storyRows, savedIds] = await Promise.all([loadFeed(12, feedMode), loadStories(), listSavedPostIds()]);
       setPosts(feedRows);
       setStories(storyRows);
       setSavedPostIds(savedIds);
